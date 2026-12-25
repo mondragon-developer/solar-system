@@ -1,27 +1,27 @@
 /**
- * Supabase client factory.
+ * Supabase client factory (lazy).
  *
- * Returns a configured client, or `null` when the environment variables are
- * absent (local dev without a backend, preview builds, tests). Callers must
- * treat `null` as "persistence disabled" rather than an error.
+ * The `@supabase/supabase-js` library is loaded with a dynamic import so it is
+ * code-split into its own chunk and only downloaded when a backend is actually
+ * configured — it never weighs on the first paint of the visualization.
+ *
+ * Returns a configured client, or `null` when the env vars are absent (local
+ * dev without a backend, preview builds, tests). Callers must treat `null` as
+ * "persistence disabled" rather than an error.
  */
-import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import type { SupabaseClient } from '@supabase/supabase-js';
 
-let cached: SupabaseClient | null | undefined;
+export function isSupabaseConfigured(): boolean {
+  return Boolean(import.meta.env.VITE_SUPABASE_URL && import.meta.env.VITE_SUPABASE_ANON_KEY);
+}
 
-export function getSupabaseClient(): SupabaseClient | null {
-  if (cached !== undefined) return cached;
-
+export async function createSupabaseClient(): Promise<SupabaseClient | null> {
   const url = import.meta.env.VITE_SUPABASE_URL;
   const key = import.meta.env.VITE_SUPABASE_ANON_KEY;
+  if (!url || !key) return null;
 
-  if (!url || !key) {
-    cached = null;
-    return cached;
-  }
-
-  cached = createClient(url, key, {
+  const { createClient } = await import('@supabase/supabase-js');
+  return createClient(url, key, {
     auth: { persistSession: false },
   });
-  return cached;
 }

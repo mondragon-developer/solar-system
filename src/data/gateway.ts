@@ -3,10 +3,14 @@
  *
  * Selects a concrete adapter at runtime: the Supabase adapter when a client is
  * available, otherwise the inert null adapter. The rest of the app depends only
- * on the `DataGateway` interface.
+ * on the `DataGateway` interface (Dependency Inversion).
+ *
+ * The Supabase library is lazy-loaded (see supabaseClient), so when no backend
+ * is configured nothing is downloaded and `NullGateway` is used.
  */
+import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Bookmark, DataGateway, NewBookmark } from './types';
-import { getSupabaseClient } from './supabaseClient';
+import { createSupabaseClient } from './supabaseClient';
 
 /** Inert adapter: safe no-ops, used when no backend is configured. */
 export class NullGateway implements DataGateway {
@@ -24,7 +28,7 @@ export class NullGateway implements DataGateway {
 /** Supabase-backed adapter. */
 export class SupabaseGateway implements DataGateway {
   readonly enabled = true;
-  constructor(private readonly client: NonNullable<ReturnType<typeof getSupabaseClient>>) {}
+  constructor(private readonly client: SupabaseClient) {}
 
   async recordVisit(meta: { path: string; referrer?: string }): Promise<void> {
     await this.client.from('visits').insert({
@@ -83,29 +87,37 @@ function rowToBookmark(row: BookmarkRow): Bookmark {
   };
 }
 
-let gateway: DataGateway | undefined;
+// Default to the inert gateway; upgraded in-place by initDataGateway().
+let gateway: DataGateway = new NullGateway();
+let initialized = false;
 
-/** Resolve (and memoize) the active gateway. */
+/** The active gateway (synchronous; starts as NullGateway). */
 export function getGateway(): DataGateway {
-  if (gateway) return gateway;
-  const client = getSupabaseClient();
-  gateway = client ? new SupabaseGateway(client) : new NullGateway();
   return gateway;
 }
 
 /**
- * Initialize the gateway and record a visit. Called once from main.ts.
- * Resolves to the gateway so callers can introspect `.enabled`.
+ * Initialize the gateway once: if Supabase env is configured, lazy-load the
+ * client, swap in the Supabase adapter, and record a visit. Idempotent.
  */
 export async function initDataGateway(): Promise<DataGateway> {
-  const g = getGateway();
-  if (g.enabled && typeof location !== 'undefined') {
-    await g.recordVisit({ path: location.pathname, referrer: document.referrer || undefined });
+  if (initialized) return gateway;
+  initialized = true;
+
+  const client = await createSupabaseClient();
+  if (client) gateway = new SupabaseGateway(client);
+
+  if (gateway.enabled && typeof location !== 'undefined') {
+    await gateway.recordVisit({
+      path: location.pathname,
+      referrer: document.referrer || undefined,
+    });
   }
-  return g;
+  return gateway;
 }
 
-/** Test seam: reset the memoized gateway (used by unit tests). */
+/** Test seam: reset the gateway to its inert default. */
 export function __resetGatewayForTests(): void {
-  gateway = undefined;
+  gateway = new NullGateway();
+  initialized = false;
 }
