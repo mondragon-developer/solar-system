@@ -91,9 +91,9 @@ Each subsystem is extracted from `helios-engine.js` into its own typed module
 with unit tests, verified against the visual baseline before the legacy
 counterpart is removed:
 
-1. ✅ **Data** — bodies, comets & spacecraft datasets extracted to typed modules
-   (`src/data/bodies.ts`, `comets.ts`, `spacecraft.ts`), consumed by the engine.
-   _(Moon definitions still pending.)_
+1. ✅ **Data** — bodies, comets, spacecraft & moons extracted to typed modules
+   (`src/data/bodies.ts`, `comets.ts`, `spacecraft.ts`, `moons.ts`), consumed by
+   the engine.
 2. **Core math** — Keplerian propagation, scale mapping → `src/core/`
 3. **Scene** — renderer, camera rig, lighting → `src/scene/`
 4. **Bodies** — body/moon/ring/belt factories → `src/bodies/`
