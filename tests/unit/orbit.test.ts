@@ -1,79 +1,75 @@
 import { describe, it, expect } from 'vitest';
-import {
-  wrapAngle,
-  solveEccentricAnomaly,
-  trueAnomalyFromEccentric,
-  radiusAtEccentric,
-  meanAnomalyAt,
-  positionInPlane,
-  positionFromElements,
-} from '../../src/core/orbit';
+import { solveKepler, Orbit, EPOCH_OFFSET_DAYS, type Vec3 } from '../../src/core/orbit';
 
 const TWO_PI = Math.PI * 2;
+const mag = (p: Vec3) => Math.hypot(p.x, p.y, p.z);
+const wrapPi = (m: number) => (((m % TWO_PI) + 3 * Math.PI) % TWO_PI) - Math.PI;
 
-describe('orbit: wrapAngle', () => {
-  it('maps into [0, 2π)', () => {
-    expect(wrapAngle(0)).toBe(0);
-    expect(wrapAngle(TWO_PI)).toBeCloseTo(0, 12);
-    expect(wrapAngle(-Math.PI)).toBeCloseTo(Math.PI, 12);
-  });
-});
-
-describe('orbit: solveEccentricAnomaly', () => {
+describe('solveKepler', () => {
   it('reduces to E = M for a circular orbit', () => {
-    for (const M of [0, 0.5, 1, 3, 6]) {
-      expect(solveEccentricAnomaly(M, 0)).toBeCloseTo(wrapAngle(M), 10);
+    for (const M of [0, 0.5, 1, 3, 6, -2]) {
+      expect(solveKepler(M, 0)).toBeCloseTo(wrapPi(M), 12);
     }
   });
 
-  it("satisfies Kepler's equation E - e·sinE = M for various e", () => {
-    for (const e of [0.01, 0.1, 0.4, 0.8, 0.95]) {
+  it("satisfies E - e·sinE = M across eccentricities (incl. high-e comets)", () => {
+    for (const e of [0.01, 0.1, 0.4, 0.8, 0.95, 0.967]) {
       for (const M of [0.1, 1.2, 2.5, 4.0, 5.9]) {
-        const E = solveEccentricAnomaly(M, e);
-        expect(E - e * Math.sin(E)).toBeCloseTo(wrapAngle(M), 8);
+        const E = solveKepler(M, e);
+        expect(E - e * Math.sin(E)).toBeCloseTo(wrapPi(M), 9);
       }
     }
   });
 });
 
-describe('orbit: anomalies & radius', () => {
-  it('true anomaly equals eccentric anomaly at 0 and π', () => {
-    expect(trueAnomalyFromEccentric(0, 0.3)).toBeCloseTo(0, 12);
-    expect(trueAnomalyFromEccentric(Math.PI, 0.3)).toBeCloseTo(Math.PI, 12);
+describe('Orbit.posFromE', () => {
+  it('places periapsis of a flat, unrotated orbit on +x', () => {
+    const o = new Orbit({ a: 10, e: 0.1, i: 0, om: 0, w: 0, M0: 0, n: 1 });
+    const p = o.posFromE(0);
+    expect(p.x).toBeCloseTo(10 * (1 - 0.1), 12); // a(1-e)
+    expect(p.y).toBeCloseTo(0, 12);
+    expect(p.z).toBeCloseTo(0, 12);
   });
 
-  it('radius is periapsis at E=0 and apoapsis at E=π', () => {
-    const a = 5;
-    const e = 0.2;
-    expect(radiusAtEccentric(a, e, 0)).toBeCloseTo(a * (1 - e), 12); // periapsis
-    expect(radiusAtEccentric(a, e, Math.PI)).toBeCloseTo(a * (1 + e), 12); // apoapsis
+  it('conserves the orbit-radius law |r| = a(1 - e·cosE) under rotation', () => {
+    const o = new Orbit({ a: 7, e: 0.3, i: 23, om: 50, w: 110, M0: 0, n: 1 });
+    expect(mag(o.posFromE(0))).toBeCloseTo(7 * (1 - 0.3), 10); // periapsis
+    expect(mag(o.posFromE(Math.PI))).toBeCloseTo(7 * (1 + 0.3), 10); // apoapsis
   });
 
-  it('meanAnomalyAt advances by one full turn over one period', () => {
-    const M0 = 0.5;
-    expect(meanAnomalyAt(M0, 365, 0)).toBeCloseTo(wrapAngle(M0), 12);
-    expect(meanAnomalyAt(M0, 365, 365)).toBeCloseTo(wrapAngle(M0), 12);
-    expect(meanAnomalyAt(M0, 365, 365 / 2)).toBeCloseTo(wrapAngle(M0 + Math.PI), 12);
+  it('inclination tilts the orbit out of the scene plane', () => {
+    const flat = new Orbit({ a: 5, e: 0, i: 0, om: 0, w: 0, M0: 0, n: 1 });
+    const tilted = new Orbit({ a: 5, e: 0, i: 90, om: 0, w: 90, M0: 0, n: 1 });
+    expect(Math.abs(flat.posFromE(0).y)).toBeCloseTo(0, 12);
+    expect(Math.abs(tilted.posFromE(0).y)).toBeGreaterThan(1);
   });
 });
 
-describe('orbit: positions', () => {
-  it('perifocal periapsis sits on +x at distance a(1-e)', () => {
-    const { x, y } = positionInPlane(5, 0.2, 0);
-    expect(x).toBeCloseTo(5 * (1 - 0.2), 12);
-    expect(y).toBeCloseTo(0, 12);
+describe('Orbit.forPlanet / forComet', () => {
+  it('propagates Earth to a ~1 AU heliocentric distance all year', () => {
+    // Earth elements from the dataset.
+    const earth = { a: 1, e: 0.01671, i: 1e-4, om: -11.261, vp: 102.947, L0: 100.464 };
+    const o = Orbit.forPlanet(earth, 365.25);
+    for (const day of [0, 90, 180, 270, 365]) {
+      const r = mag(o.posAtDays(day));
+      expect(r).toBeGreaterThan(1 - 0.02);
+      expect(r).toBeLessThan(1 + 0.02);
+    }
   });
 
-  it('a flat, unrotated orbit places periapsis on scene +x', () => {
-    const p = positionFromElements({ a: 10, e: 0.1, i: 0, om: 0, w: 0 }, 0);
-    expect(p.x).toBeCloseTo(10 * (1 - 0.1), 10);
-    expect(p.y).toBeCloseTo(0, 10); // no inclination -> no scene-y
-    expect(p.z).toBeCloseTo(0, 10);
+  it('bakes the epoch offset into the planet mean anomaly', () => {
+    const earth = { a: 1, e: 0.01671, i: 1e-4, om: -11.261, vp: 102.947, L0: 100.464 };
+    const n = TWO_PI / 365.25;
+    const o = Orbit.forPlanet(earth, 365.25);
+    expect(o.n).toBeCloseTo(n, 12);
+    expect(o.M0).toBeCloseTo((earth.L0 - earth.vp) * (Math.PI / 180) + n * EPOCH_OFFSET_DAYS, 10);
   });
 
-  it('inclination lifts the orbit out of the scene plane', () => {
-    const p = positionFromElements({ a: 10, e: 0, i: Math.PI / 2, om: 0, w: Math.PI / 2 }, 0);
-    // periapsis at ω=90° with i=90° should have non-zero scene-y (out of plane)
-    expect(Math.abs(p.y)).toBeGreaterThan(1);
+  it("puts a comet at perihelion distance a(1-e) at its perihelion time", () => {
+    // Halley: periIn days from epoch to perihelion; at day = periIn, M = 0.
+    const halley = { a: 17.83, e: 0.967, i: 162.3, om: 59, w: 112, P: 27503, periIn: 12784 };
+    const o = Orbit.forComet(halley);
+    const r = mag(o.posAtDays(halley.periIn));
+    expect(r).toBeCloseTo(halley.a * (1 - halley.e), 6);
   });
 });

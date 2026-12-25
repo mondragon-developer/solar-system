@@ -15,6 +15,7 @@ import { COMETS } from '../data/comets';
 import { SPACECRAFT } from '../data/spacecraft';
 import { MOONS_BY_PARENT } from '../data/moons';
 import { SCENE_UNITS_PER_KM, AU_IN_SCENE_UNITS } from '../core/scale';
+import { Orbit as Q } from '../core/orbit';
 "use strict";
 addEventListener("error", A => { const i = document.getElementById("loading");
   i && !i.classList.contains("gone") && (i.textContent = "ERROR · " + (A.message || "script failed")) });
@@ -36,13 +37,8 @@ const A = SCENE_UNITS_PER_KM,
   K = new THREE.Quaternion,
   S = new THREE.Matrix4;
 
-function w(A, i) { A = (A % (2 * Math.PI) + 3 * Math.PI) % (2 * Math.PI) - Math.PI; let E = i > .8 ? .5 * (A < 0 ? -Math.PI : Math.PI) + .5 * A : A + i * Math.sin(A); for (let M = 0; M < 12; M++) E -= (E - i * Math.sin(E) - A) / (1 - i * Math.cos(E)); return E }
-const B = 9682.5,
-  C = ["mercury", "venus", "earth", "mars", "jupiter", "saturn", "uranus", "neptune"];
-class Q { constructor({ a: A, e: i, i: E, om: M, w: I, M0: l, n: x }) { this.a = A, this.e = i, this.M0 = l, this.n = x; const c = THREE.MathUtils.degToRad;
-    this.cO = Math.cos(c(M)), this.sO = Math.sin(c(M)), this.ci = Math.cos(c(E)), this.si = Math.sin(c(E)), this.cw = Math.cos(c(I)), this.sw = Math.sin(c(I)) } static forPlanet(A, i) { const E = 2 * Math.PI / i,
-      M = THREE.MathUtils.degToRad(A.L0 - A.vp) + E * B; return new Q({ a: A.a, e: A.e, i: A.i, om: A.om, w: A.vp - A.om, M0: M, n: E }) } static forComet(A) { const i = 2 * Math.PI / A.P; return new Q({ a: A.a, e: A.e, i: A.i, om: A.om, w: A.w, M0: -i * A.periIn, n: i }) } posFromE(A) { const i = this.a * (Math.cos(A) - this.e),
-      E = this.a * Math.sqrt(1 - this.e * this.e) * Math.sin(A); return { x: (this.cO * this.cw - this.sO * this.sw * this.ci) * i + (-this.cO * this.sw - this.sO * this.cw * this.ci) * E, z: (this.sO * this.cw + this.cO * this.sw * this.ci) * i + (-this.sO * this.sw + this.cO * this.cw * this.ci) * E, y: this.sw * this.si * i + this.cw * this.si * E } } posAtDays(A) { return this.posFromE(w(this.M0 + this.n * A, this.e)) } }
+const C = ["mercury", "venus", "earth", "mars", "jupiter", "saturn", "uranus", "neptune"];
+
 const g = MOONS_BY_PARENT;
 class y { static timeout(A) { return new Promise((i, E) => setTimeout(() => E(new Error("net-timeout")), A)) } async refresh(A, i) { try { const E = await Promise.race([fetch("https://api.le-systeme-solaire.net/rest/bodies?filter[]=isPlanet,eq,true"), y.timeout(4e3)]); if (!E.ok) return; const M = (await E.json()).bodies; for (const i of A) { const A = M.find(A => A.englishName.toLowerCase() === i.def.id);
         A && (A.gravity && (i.def.g = A.gravity), A.avgTemp && (i.def.temp = Math.round(A.avgTemp - 273)), A.mass && (i.def.mass = `${A.mass.massValue.toFixed(2)}×10^${A.mass.massExponent} kg`)) } const I = i.get("selected");

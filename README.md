@@ -94,10 +94,11 @@ counterpart is removed:
 1. ✅ **Data** — bodies, comets, spacecraft & moons extracted to typed modules
    (`src/data/bodies.ts`, `comets.ts`, `spacecraft.ts`, `moons.ts`), consumed by
    the engine.
-2. 🚧 **Core math** — `src/core/scale.ts` (dual-scale constants; the engine's
-   true-scale factors now import from it) and `src/core/orbit.ts` (canonical,
-   tested Kepler propagation) landed. Migrating the engine's inline propagation
-   onto `orbit.ts`, and extracting the COMPRESSED-mode curve, come next.
+2. ✅ **Core math** — `src/core/scale.ts` (dual-scale constants, wired into the
+   engine) and `src/core/orbit.ts` (the full Keplerian propagator — solver +
+   `Orbit` class with `forPlanet`/`forComet`/`posAtDays`, migrated out of the
+   engine, which now imports it as `Q`). Extracting the COMPRESSED-mode scale
+   curve is the remaining core-math piece.
 3. **Scene** — renderer, camera rig, lighting → `src/scene/`
 4. **Bodies** — body/moon/ring/belt factories → `src/bodies/`
 5. **LOD** — level-of-detail + surface displacement → `src/lod/`

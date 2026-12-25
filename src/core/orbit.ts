@@ -1,14 +1,23 @@
 /**
- * Canonical Keplerian orbital mechanics — pure, dependency-free functions.
+ * Keplerian orbital propagation — the engine's heliocentric propagator, migrated
+ * out of the monolith into a typed, tested module. Pure and framework-agnostic
+ * (plain numbers / {x,y,z}); positions are returned in AU, and the scene applies
+ * its scale afterwards (see core/scale.ts).
  *
- * This is the typed, unit-tested target the engine's inline propagation will
- * migrate onto. Everything here is framework-agnostic (plain numbers / {x,y,z}),
- * so it can be tested without a renderer and reused anywhere.
+ * This is a behaviour-preserving port: the same equations, in the same order,
+ * with the same degrees→radians factor (Math.PI/180, matching three's DEG2RAD),
+ * so propagated positions are bit-identical to the previous inline version.
  *
- * Conventions: angles in radians unless a name says `Deg`. Classical elements:
- *   a  semi-major axis, e eccentricity, i inclination,
- *   om longitude of ascending node (Ω), w argument of periapsis (ω).
+ * Element conventions:
+ *   a  semi-major axis (AU)        e  eccentricity
+ *   i  inclination (deg)           om longitude of ascending node Ω (deg)
+ *   w  argument of periapsis ω (deg, = ϖ − Ω for planets)
+ *   M0 mean anomaly at epoch (rad) n  mean motion (rad/day)
  */
+
+/** Degrees → radians factor (identical to THREE.MathUtils.DEG2RAD). */
+const DEG2RAD = Math.PI / 180;
+const TWO_PI = Math.PI * 2;
 
 export interface Vec3 {
   x: number;
@@ -16,88 +25,114 @@ export interface Vec3 {
   z: number;
 }
 
-/** Classical orbital elements (angles in radians). */
-export interface Elements {
+/**
+ * Days between the elements' reference epoch and simulation day 0. Baked into a
+ * planet's mean anomaly so sim-day 0 lands at the correct ephemeris position.
+ */
+export const EPOCH_OFFSET_DAYS = 9682.5;
+
+/**
+ * Solve Kepler's equation  M = E − e·sin(E)  for the eccentric anomaly E.
+ * Wraps M to [−π, π), uses a Danby-style seed, then 12 fixed Newton iterations
+ * (ample for every orbit in the dataset, including high-e comets).
+ */
+export function solveKepler(M: number, e: number): number {
+  M = (((M % TWO_PI) + 3 * Math.PI) % TWO_PI) - Math.PI;
+  let E = e > 0.8 ? 0.5 * (M < 0 ? -Math.PI : Math.PI) + 0.5 * M : M + e * Math.sin(M);
+  for (let k = 0; k < 12; k++) E -= (E - e * Math.sin(E) - M) / (1 - e * Math.cos(E));
+  return E;
+}
+
+/** Planet/body elements as stored in the dataset. */
+export interface PlanetElements {
+  a: number;
+  e: number;
+  i: number;
+  om: number;
+  /** Longitude of perihelion ϖ (deg). */
+  vp: number;
+  /** Mean longitude at epoch L0 (deg). */
+  L0: number;
+}
+
+/** Comet elements as stored in the dataset. */
+export interface CometElements {
   a: number;
   e: number;
   i: number;
   om: number;
   w: number;
+  /** Orbital period (days). */
+  P: number;
+  /** Days from epoch to perihelion. */
+  periIn: number;
 }
 
-const TWO_PI = Math.PI * 2;
-
-/** Wrap an angle into [0, 2π). */
-export const wrapAngle = (m: number): number => {
-  const r = m % TWO_PI;
-  return r < 0 ? r + TWO_PI : r;
-};
+interface OrbitInit {
+  a: number;
+  e: number;
+  i: number;
+  om: number;
+  w: number;
+  M0: number;
+  n: number;
+}
 
 /**
- * Solve Kepler's equation  M = E − e·sin(E)  for the eccentric anomaly E,
- * via Newton–Raphson. Converges in a handful of iterations for e < 1.
+ * A single body's orbit. Precomputes the perifocal→ecliptic rotation so each
+ * frame only solves Kepler's equation and applies the cached matrix.
  */
-export function solveEccentricAnomaly(
-  meanAnomaly: number,
-  e: number,
-  tolerance = 1e-10,
-  maxIterations = 50
-): number {
-  const M = wrapAngle(meanAnomaly);
-  // Good initial guess (Danby): better than M for high e.
-  let E = e < 0.8 ? M : Math.PI;
-  for (let k = 0; k < maxIterations; k++) {
-    const dE = (E - e * Math.sin(E) - M) / (1 - e * Math.cos(E));
-    E -= dE;
-    if (Math.abs(dE) < tolerance) break;
+export class Orbit {
+  readonly a: number;
+  readonly e: number;
+  readonly M0: number;
+  readonly n: number;
+  private readonly cO: number;
+  private readonly sO: number;
+  private readonly ci: number;
+  private readonly si: number;
+  private readonly cw: number;
+  private readonly sw: number;
+
+  constructor({ a, e, i, om, w, M0, n }: OrbitInit) {
+    this.a = a;
+    this.e = e;
+    this.M0 = M0;
+    this.n = n;
+    this.cO = Math.cos(om * DEG2RAD);
+    this.sO = Math.sin(om * DEG2RAD);
+    this.ci = Math.cos(i * DEG2RAD);
+    this.si = Math.sin(i * DEG2RAD);
+    this.cw = Math.cos(w * DEG2RAD);
+    this.sw = Math.sin(w * DEG2RAD);
   }
-  return E;
-}
 
-/** True anomaly ν from eccentric anomaly E. */
-export function trueAnomalyFromEccentric(E: number, e: number): number {
-  return 2 * Math.atan2(Math.sqrt(1 + e) * Math.sin(E / 2), Math.sqrt(1 - e) * Math.cos(E / 2));
-}
+  /** Build an orbit for a planet/body given its elements and period (days). */
+  static forPlanet(el: PlanetElements, periodDays: number): Orbit {
+    const n = TWO_PI / periodDays;
+    const M0 = (el.L0 - el.vp) * DEG2RAD + n * EPOCH_OFFSET_DAYS;
+    return new Orbit({ a: el.a, e: el.e, i: el.i, om: el.om, w: el.vp - el.om, M0, n });
+  }
 
-/** Orbital radius (distance from the focus) at eccentric anomaly E. */
-export function radiusAtEccentric(a: number, e: number, E: number): number {
-  return a * (1 - e * Math.cos(E));
-}
+  /** Build an orbit for a comet. */
+  static forComet(c: CometElements): Orbit {
+    const n = TWO_PI / c.P;
+    return new Orbit({ a: c.a, e: c.e, i: c.i, om: c.om, w: c.w, M0: -n * c.periIn, n });
+  }
 
-/** Mean anomaly at time t (days) given mean anomaly M0 and orbital period P (days). */
-export function meanAnomalyAt(M0: number, periodDays: number, t: number): number {
-  return wrapAngle(M0 + (TWO_PI * t) / periodDays);
-}
+  /** Heliocentric position (AU, scene axes: y is the ecliptic normal) at E. */
+  posFromE(E: number): Vec3 {
+    const x = this.a * (Math.cos(E) - this.e);
+    const y = this.a * Math.sqrt(1 - this.e * this.e) * Math.sin(E);
+    return {
+      x: (this.cO * this.cw - this.sO * this.sw * this.ci) * x + (-this.cO * this.sw - this.sO * this.cw * this.ci) * y,
+      z: (this.sO * this.cw + this.cO * this.sw * this.ci) * x + (-this.sO * this.sw + this.cO * this.cw * this.ci) * y,
+      y: this.sw * this.si * x + this.cw * this.si * y,
+    };
+  }
 
-/** Position in the perifocal (orbital) plane: periapsis along +x. */
-export function positionInPlane(a: number, e: number, E: number): { x: number; y: number } {
-  return {
-    x: a * (Math.cos(E) - e),
-    y: a * Math.sqrt(1 - e * e) * Math.sin(E),
-  };
-}
-
-/**
- * Full heliocentric position from elements at a given eccentric anomaly.
- * Applies the standard 3-rotation (argument of periapsis ω, inclination i,
- * node Ω). The y axis is "up" (ecliptic normal), matching the scene.
- */
-export function positionFromElements(el: Elements, E: number): Vec3 {
-  const { a, e, i, om, w } = el;
-  const { x: px, y: py } = positionInPlane(a, e, E);
-
-  const cosw = Math.cos(w);
-  const sinw = Math.sin(w);
-  const coso = Math.cos(om);
-  const sino = Math.sin(om);
-  const cosi = Math.cos(i);
-  const sini = Math.sin(i);
-
-  // Rotate perifocal → ecliptic. (X, Y) are in-plane; Z is the ecliptic normal.
-  const X = (cosw * coso - sinw * sino * cosi) * px + (-sinw * coso - cosw * sino * cosi) * py;
-  const Y = (cosw * sino + sinw * coso * cosi) * px + (-sinw * sino + cosw * coso * cosi) * py;
-  const Z = (sinw * sini) * px + (cosw * sini) * py;
-
-  // Scene uses y-up: map ecliptic normal (Z) to scene y.
-  return { x: X, y: Z, z: Y };
+  /** Heliocentric position (AU) at a given simulation day. */
+  posAtDays(days: number): Vec3 {
+    return this.posFromE(solveKepler(this.M0 + this.n * days, this.e));
+  }
 }
