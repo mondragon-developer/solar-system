@@ -1,0 +1,248 @@
+:root{
+    --bg:#04060c;
+    --panel:rgba(9,14,24,.82);
+    --panel-line:rgba(133,158,196,.18);
+    --ink:#dde6f4;
+    --ink-dim:#8ea0bc;
+    --sun:#ffb454;
+    --ice:#8fd6ff;
+    --mono:ui-monospace,"SF Mono","Cascadia Code","JetBrains Mono",Menlo,Consolas,monospace;
+    --sans:"Avenir Next","Segoe UI",system-ui,-apple-system,sans-serif;
+  }
+  *{margin:0;padding:0;box-sizing:border-box}
+  html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--ink);font-family:var(--sans)}
+  #gl{position:fixed;inset:0;display:block;touch-action:none}
+
+  .hud{position:fixed;z-index:10;pointer-events:none}
+  .hud *{pointer-events:auto}
+
+  header.hud{top:0;left:0;right:0;display:flex;align-items:center;justify-content:space-between;
+    padding:14px 18px;background:linear-gradient(180deg,rgba(4,6,12,.85),transparent)}
+  .brand{display:flex;align-items:baseline;gap:10px}
+  .brand h1{font-size:15px;letter-spacing:.28em;font-weight:600}
+  .brand span{font-family:var(--mono);font-size:10px;letter-spacing:.14em;color:var(--ink-dim)}
+  .scalebtn{font-family:var(--mono);font-size:9px;letter-spacing:.16em;color:var(--sun);
+    background:none;border:1px solid rgba(255,180,84,.4);border-radius:4px;padding:3px 7px;
+    cursor:pointer;transition:all .2s}
+  .scalebtn:hover{background:rgba(255,180,84,.12)}
+  .scalebtn:focus-visible{outline:2px solid var(--sun);outline-offset:2px}
+  .clock{font-family:var(--mono);font-size:11px;color:var(--ink-dim);letter-spacing:.08em;text-align:right;line-height:1.5}
+  .clock b{color:var(--ink);font-weight:600}
+  .clock .cdate{display:block;font-size:17px;font-weight:600;color:var(--ink);
+    letter-spacing:.1em;margin-top:2px;transition:color .4s}
+  .clock .cdate.offnow{color:var(--sun)}
+  .clock .clvl{font-style:normal;opacity:.85}
+
+  /* Zoom ladder */
+  #ladder{left:16px;top:50%;transform:translateY(-50%);font-family:var(--mono);font-size:9px;letter-spacing:.16em}
+  #ladder .rail{position:relative;width:2px;height:180px;background:var(--panel-line);margin:6px 0 6px 5px}
+  #ladder .pip{position:absolute;left:-4px;width:10px;height:10px;border-radius:50%;
+    background:var(--sun);box-shadow:0 0 12px var(--sun);transition:top .35s cubic-bezier(.4,0,.2,1)}
+  #ladder .stop{color:var(--ink-dim);padding:2px 0;transition:color .3s}
+  #ladder .stop.on{color:var(--sun)}
+
+  /* Vector planet markers — DOM/SVG, projected from world space */
+  .marker{position:fixed;z-index:8;transform:translate(-50%,-50%);display:flex;align-items:center;gap:5px;
+    background:none;border:none;cursor:pointer;color:var(--ink-dim);
+    font-family:var(--mono);font-size:9px;letter-spacing:.14em;transition:color .2s;padding:6px}
+  .marker svg{overflow:visible}
+  .marker:hover,.marker:focus-visible{color:var(--sun)}
+  .marker:focus-visible{outline:1px solid var(--sun);outline-offset:2px;border-radius:6px}
+  .marker.hide{display:none}
+  .marker.moon{font-size:8px;color:#72869f;padding:4px}
+  .marker.moon:hover,.marker.moon:focus-visible{color:var(--ice)}
+  .marker.sun{color:var(--sun)}
+  .marker.comet{font-size:8px;color:#7fc9e8}
+  .marker.comet:hover,.marker.comet:focus-visible{color:#c3ecff}
+
+  #dash-live{grid-template-columns:1fr 1fr 1fr!important;margin-bottom:10px}
+  #dash-live b{color:var(--ice)!important}
+  #dash-postcard{display:none;margin-top:12px;border-top:1px solid var(--panel-line);padding-top:10px}
+  #dash-postcard.show{display:block}
+  #dash-postcard svg,#dash-postcard img{display:block;width:100%;border-radius:8px;margin-top:6px}
+  #dash-postcard p{font-family:var(--mono);font-size:9.5px;color:var(--ink);margin-top:6px;line-height:1.4}
+  #dash-postcard p span{color:var(--ink-dim)}
+  .pcdots{display:flex;gap:8px;justify-content:center;margin-top:6px}
+  .pcdots button{background:none;border:none;color:var(--ink-dim);font-size:9px;cursor:pointer;padding:2px 4px}
+  .pcdots button.on{color:var(--sun)}
+  .marker.probe{color:#e0c27a;font-size:8px}
+  #timebox{flex-wrap:wrap;max-width:calc(100vw - 28px)}   /* can never overflow again */
+  #extras{bottom:112px;left:16px;display:flex;gap:6px;align-items:center;
+    background:var(--panel);border:1px solid var(--panel-line);border-radius:999px;
+    padding:6px 8px;backdrop-filter:blur(8px)}
+  #extras button{font-family:var(--mono);font-size:11px;color:var(--ink-dim);
+    background:none;border:none;border-radius:999px;padding:5px 9px;cursor:pointer}
+  #extras button.on{color:#0a0d14;background:var(--sun)}
+  /* the invisible native input sits ON TOP of the 📅 glyph: the tap that the
+     user aims at the button is actually received by the input itself, which
+     is the only gesture iOS accepts for opening its date picker */
+  .datewrap{position:relative;display:inline-flex}
+  .datewrap input{position:absolute;inset:0;width:100%;height:100%;
+    opacity:0;border:0;padding:0;margin:0;cursor:pointer}
+  #catalog{display:none;top:64px;left:64px;bottom:130px;width:238px;
+    background:var(--panel);border:1px solid var(--panel-line);border-radius:14px;
+    padding:12px;backdrop-filter:blur(12px);z-index:12;
+    display:none;flex-direction:column;gap:8px}
+  #catalog.open{display:flex}
+  #cat-search{font-family:var(--mono);font-size:11px;letter-spacing:.08em;color:var(--ink);
+    background:rgba(6,10,18,.6);border:1px solid var(--panel-line);border-radius:8px;
+    padding:8px 10px;outline:none;width:100%}
+  #cat-search:focus{border-color:rgba(255,180,84,.5)}
+  #cat-chips{display:flex;flex-wrap:wrap;gap:4px}
+  #cat-chips button{font-family:var(--mono);font-size:8.5px;letter-spacing:.1em;color:var(--ink-dim);
+    background:none;border:1px solid var(--panel-line);border-radius:999px;padding:4px 8px;cursor:pointer}
+  #cat-chips button.on{color:#0a0d14;background:var(--ice);border-color:var(--ice)}
+  #cat-sort{display:flex;gap:4px;align-items:center}
+  #cat-sort button{font-family:var(--mono);font-size:8.5px;letter-spacing:.1em;color:var(--ink-dim);
+    background:none;border:1px solid var(--panel-line);border-radius:999px;padding:4px 8px;cursor:pointer}
+  #cat-sort button.on{color:#0a0d14;background:var(--sun);border-color:var(--sun)}
+  #cat-sort #cat-count{margin-left:auto;font-family:var(--mono);font-size:8.5px;color:var(--ink-dim);letter-spacing:.1em}
+  #cat-list{flex:1;overflow-y:auto;scrollbar-width:thin;display:flex;flex-direction:column;gap:2px}
+  .cbrow{display:flex;align-items:center;gap:8px;text-align:left;width:100%;
+    font-family:var(--mono);font-size:10px;letter-spacing:.06em;color:var(--ink);
+    background:none;border:none;border-radius:8px;padding:6px 7px;cursor:pointer}
+  .cbrow:hover,.cbrow:focus-visible{background:rgba(143,214,255,.10)}
+  .cbrow svg{flex:0 0 10px}
+  .cbrow .cbn{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .cbrow .cbi{color:var(--ink-dim);font-size:8.5px;white-space:nowrap}
+  #dash-postcard img,#dash-postcard svg{cursor:zoom-in}
+  #sr-live{position:absolute;width:1px;height:1px;overflow:hidden;
+    clip:rect(0 0 0 0);white-space:nowrap}
+  #lightbox{display:none;position:fixed;inset:0;z-index:40;
+    background:rgba(3,5,10,.88);backdrop-filter:blur(10px);
+    align-items:center;justify-content:center;flex-direction:column;padding:24px}
+  #lightbox.open{display:flex}
+  #lb-body img,#lb-body svg{max-width:min(92vw,900px);max-height:72vh;
+    width:auto;height:auto;border-radius:12px;display:block;
+    box-shadow:0 20px 60px rgba(0,0,0,.6)}
+  #lb-body svg{width:min(92vw,900px)}
+  #lb-close{position:absolute;top:14px;right:16px;width:40px;height:40px;
+    font-family:var(--mono);font-size:15px;color:var(--ink);cursor:pointer;
+    background:var(--panel);border:1px solid var(--panel-line);border-radius:999px}
+  #lb-close:hover,#lb-close:focus-visible{color:var(--sun);border-color:rgba(255,180,84,.5)}
+  #lb-cap{font-family:var(--mono);font-size:11px;letter-spacing:.06em;color:var(--ink);
+    margin-top:14px;text-align:center;max-width:min(92vw,900px);line-height:1.5}
+  #lb-cap span{color:var(--ink-dim)}
+  #lb-bar{width:min(60vw,420px);height:2px;background:var(--panel-line);
+    border-radius:2px;margin-top:12px;overflow:hidden}
+  #lb-bar i{display:block;height:100%;background:var(--sun);transform-origin:left}
+  #lb-bar i.run{transition:transform 6s linear;transform:scaleX(0)}
+  #credit{position:fixed;right:10px;bottom:6px;font-size:9px;letter-spacing:.08em;
+    color:#33415c;z-index:5;pointer-events:none;font-family:inherit}
+  #toast{display:none;top:64px;left:50%;transform:translateX(-50%);
+    font-family:var(--mono);font-size:10px;letter-spacing:.1em;color:var(--ink);
+    background:var(--panel);border:1px solid rgba(255,180,84,.4);border-radius:999px;
+    padding:8px 14px;backdrop-filter:blur(8px);z-index:30;white-space:nowrap}
+  #tourbox{display:none;z-index:12;bottom:64px;left:50%;transform:translateX(-50%);
+    width:min(440px,calc(100vw - 24px));background:var(--panel);
+    border:1px solid rgba(255,180,84,.35);border-radius:14px;padding:13px 15px;
+    backdrop-filter:blur(12px);z-index:11}
+  #tourbox .eyebrow{font-family:var(--mono);font-size:9px;letter-spacing:.22em;color:var(--sun)}
+  #tourbox p{font-family:var(--mono);font-size:11px;line-height:1.55;color:var(--ink);margin:7px 0 9px}
+  #tourbox .tour-row{display:flex;gap:8px;justify-content:flex-end}
+  #tourbox button{font-family:var(--mono);font-size:10px;letter-spacing:.1em;cursor:pointer;
+    border-radius:999px;padding:6px 12px;border:1px solid var(--panel-line);background:none;color:var(--ink-dim)}
+  #tourbox #tour-next{color:#0a0d14;background:var(--sun);border-color:var(--sun);font-weight:700}
+  #tourmenu{display:none;bottom:162px;left:16px;background:var(--panel);
+    border:1px solid var(--panel-line);border-radius:14px;padding:12px 14px;backdrop-filter:blur(12px);z-index:11}
+  #tourmenu .eyebrow{font-family:var(--mono);font-size:9px;letter-spacing:.22em;color:var(--sun);margin-bottom:8px}
+  #tourmenu button{display:block;width:100%;text-align:left;font-family:var(--mono);font-size:10.5px;
+    letter-spacing:.08em;color:var(--ink);background:none;border:none;border-radius:8px;
+    padding:7px 9px;cursor:pointer}
+  #tourmenu button:hover{background:rgba(255,180,84,.12);color:var(--sun)}
+  #pulsebox{display:none;bottom:118px;left:50%;transform:translateX(-50%);
+    font-family:var(--mono);font-size:10px;letter-spacing:.1em;color:#ffe9b8;
+    background:var(--panel);border:1px solid rgba(255,180,84,.35);border-radius:999px;
+    padding:8px 14px;backdrop-filter:blur(8px);white-space:nowrap}
+  #dash-facts{display:none;margin-top:12px;border-top:1px solid var(--panel-line);padding-top:10px}
+  #dash-facts.show{display:block}
+  #dash-facts p{font-family:var(--mono);font-size:10px;line-height:1.5;color:var(--ink);margin:5px 0 0}
+
+  #dash .moons{margin-top:12px;border-top:1px solid var(--panel-line);padding-top:10px;
+    display:none;flex-wrap:wrap;gap:5px;align-items:center}
+  #dash .moons.show{display:flex}
+  #dash .moons .eyebrow{width:100%;color:var(--ice);margin-bottom:2px}
+  .moonchip{font-family:var(--mono);font-size:9px;letter-spacing:.1em;color:var(--ink-dim);
+    background:none;border:1px solid var(--panel-line);border-radius:999px;padding:4px 9px;cursor:pointer}
+  .moonchip:hover,.moonchip:focus-visible{color:var(--ice);border-color:rgba(143,214,255,.4)}
+
+  nav#planets{bottom:14px;left:0;right:0;display:flex;gap:8px;overflow-x:auto;padding:8px 16px;scrollbar-width:none}
+  nav#planets::-webkit-scrollbar{display:none}
+  nav#planets button{flex:0 0 auto;font-family:var(--mono);font-size:10px;letter-spacing:.12em;
+    color:var(--ink-dim);background:var(--panel);border:1px solid var(--panel-line);
+    border-radius:999px;padding:8px 14px;cursor:pointer;backdrop-filter:blur(8px);transition:all .2s}
+  nav#planets button:hover{color:var(--ink);border-color:rgba(255,180,84,.45)}
+  nav#planets button.on{color:#0a0d14;background:var(--sun);border-color:var(--sun);font-weight:700}
+  nav#planets button:focus-visible{outline:2px solid var(--sun);outline-offset:2px}
+
+  #dash{top:64px;right:16px;width:268px;max-width:calc(100vw - 32px);
+    background:var(--panel);border:1px solid var(--panel-line);border-radius:14px;
+    backdrop-filter:blur(12px);padding:16px 16px 14px;
+    transform:translateX(12px);opacity:0;transition:all .35s;visibility:hidden}
+  #dash.show{transform:none;opacity:1;visibility:visible}
+  #dash .eyebrow{font-family:var(--mono);font-size:9px;letter-spacing:.24em;color:var(--sun)}
+  #dash h2{font-size:22px;font-weight:600;letter-spacing:.04em;margin:2px 0 10px}
+  #dash .grid{display:grid;grid-template-columns:1fr 1fr;gap:8px 12px}
+  #dash .cell b{display:block;font-family:var(--mono);font-size:12px;font-weight:600}
+  #dash .cell i{font-style:normal;font-family:var(--mono);font-size:8.5px;letter-spacing:.14em;color:var(--ink-dim)}
+  #dash #features{margin-top:12px;border-top:1px solid var(--panel-line);padding-top:10px;display:none}
+  #dash #features.show{display:block}
+  #dash #features .eyebrow{color:var(--ice)}
+  #dash #features ul{list-style:none;margin:6px 0}
+  #dash #features li{font-family:var(--mono);font-size:10.5px;padding:4px 0;display:flex;gap:9px;align-items:center}
+  #dash #features li .fico{flex:0 0 30px;height:30px;display:flex;align-items:center}
+  #dash #features li .ftxt{display:flex;flex-direction:column;gap:1px;flex:1}
+  #dash #features li .ftxt span{color:var(--ink-dim);font-size:9px}
+  #relief{font-family:var(--mono);font-size:9px;letter-spacing:.12em;color:var(--ice);
+    background:none;border:1px solid rgba(143,214,255,.35);border-radius:6px;padding:5px 9px;cursor:pointer;margin-top:4px}
+  #dash .hint{margin-top:10px;font-family:var(--mono);font-size:9px;letter-spacing:.1em;color:var(--ink-dim)}
+
+  #timebox{bottom:64px;left:16px;display:flex;gap:6px;align-items:center;
+    background:var(--panel);border:1px solid var(--panel-line);border-radius:999px;
+    padding:6px 8px;backdrop-filter:blur(8px)}
+  #timebox button{font-family:var(--mono);font-size:10px;color:var(--ink-dim);background:none;
+    border:none;border-radius:999px;padding:5px 9px;cursor:pointer}
+  #timebox button.on{color:#0a0d14;background:var(--ice)}
+  #timebox button:focus-visible{outline:2px solid var(--ice);outline-offset:1px}
+  #reset{position:fixed;bottom:64px;right:16px;font-family:var(--mono);font-size:10px;letter-spacing:.12em;
+    color:var(--ink-dim);background:var(--panel);border:1px solid var(--panel-line);border-radius:999px;
+    padding:9px 14px;cursor:pointer;backdrop-filter:blur(8px);z-index:10}
+  #reset:hover{color:var(--ink)}
+
+  .callout{position:fixed;z-index:9;pointer-events:none;transform:translate(-50%,-120%);
+    font-family:var(--mono);font-size:9.5px;letter-spacing:.12em;color:var(--ice);
+    background:rgba(6,12,20,.72);border:1px solid rgba(143,214,255,.35);border-radius:6px;
+    padding:3px 7px;white-space:nowrap;opacity:0;transition:opacity .25s}
+  .callout::after{content:"";position:absolute;left:50%;bottom:-8px;width:1px;height:8px;background:rgba(143,214,255,.5)}
+  .callout.on{opacity:1}
+
+  #loading{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;
+    background:var(--bg);z-index:99;font-family:var(--mono);font-size:11px;letter-spacing:.3em;
+    color:var(--ink-dim);transition:opacity .6s}
+  #loading.gone{opacity:0;pointer-events:none}
+
+  /* Zen mode: one tap hides every legend/panel/marker for a clean sky.
+     The toggle lives OUTSIDE the .hud tree so it can bring them back. */
+  #hud-toggle{position:fixed;top:12px;right:14px;z-index:60;
+    font-family:var(--mono);font-size:9px;letter-spacing:.14em;color:var(--ink-dim);
+    background:var(--panel);border:1px solid var(--panel-line);border-radius:999px;
+    padding:7px 11px;cursor:pointer;backdrop-filter:blur(8px)}
+  #hud-toggle:hover{color:var(--ink)}
+  #hud-toggle:focus-visible{outline:2px solid var(--sun);outline-offset:2px}
+  header.hud{padding-right:96px!important}
+  body.zen .hud, body.zen .marker, body.zen .callout, body.zen #reset{display:none!important}
+
+  @media (max-width:640px){
+    #dash{top:auto;bottom:118px;right:12px;left:12px;width:auto}
+    #ladder{display:none}
+    #timebox{bottom:auto;top:56px;left:12px}
+    #catalog{top:146px;left:12px;right:12px;width:auto;bottom:120px}
+    #extras{bottom:auto;top:100px;left:12px}
+    #tourmenu{bottom:auto;top:146px;left:12px}
+    #reset{bottom:auto;top:56px;right:12px}
+    .clock{font-size:9px}
+    .clock .cdate{font-size:13px}
+  }
+  @media (prefers-reduced-motion:reduce){
+    #dash,#ladder .pip,.callout{transition:none}
+  }
