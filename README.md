@@ -99,10 +99,51 @@ counterpart is removed:
    curve — migrated out of the engine) and `src/core/orbit.ts` (the Keplerian
    propagator: solver + `Orbit` class with `forPlanet`/`forComet`/`posAtDays`).
    The engine imports both and owns no scale or orbit math of its own.
-3. **Scene** — renderer, camera rig, lighting → `src/scene/`
-4. **Bodies** — body/moon/ring/belt factories → `src/bodies/`
-5. **LOD** — level-of-detail + surface displacement → `src/lod/`
-6. **UI** — dashboard, catalog, tours, markers → `src/ui/`
+3. 🚧 **Scene** — `src/scene/renderer.ts` (WebGL renderer, camera, starfield,
+   log-depth buffer) extracted. Camera rig still in the engine.
+4. **Materials** — surface-displacement, atmosphere & belt shaders → `src/materials/`
+5. **Bodies** — body/moon/ring/comet factories → `src/bodies/`
+6. **LOD** — level-of-detail + surface displacement → `src/lod/`
+7. **UI** — dashboard, catalog, tours, markers → `src/ui/`
+
+Each step is a deliberate, individually verified extraction (the remaining
+engine internals are tightly coupled minified code, so they're moved one
+subsystem at a time, each checked against the visual baseline — not swept out in
+bulk).
+
+---
+
+## Extending HELIOS
+
+The data and math foundation is already in place, so the most common additions
+are one-liners against typed modules — no need to touch the engine:
+
+**Add a body** (planet, dwarf, asteroid) — append to `BODIES` in
+[`src/data/bodies.ts`](src/data/bodies.ts). TypeScript enforces the `Body`
+shape; it shows up in the catalog, orbits, and dashboard automatically:
+
+```ts
+{ id: 'ceres', name: 'Ceres', type: 'DWARF PLANET', color: 0x9b8e7d,
+  km: 473, au: 2.77, period: 1680, rot: 9.07, tilt: 4, moons: 0, g: 0.27,
+  temp: -105, mass: '9.4×10²⁰ kg',
+  el: { e: 0.076, i: 10.6, om: 80.3, vp: 73.6, L0: 95.9 }, features: [] }
+```
+
+**Add a moon** — add an entry under its parent id in `MOONS_BY_PARENT`
+([`src/data/moons.ts`](src/data/moons.ts)): `{ n, rKm, dKm, p, c }`.
+
+**Add a comet** — append to `COMETS` ([`src/data/comets.ts`](src/data/comets.ts)).
+
+**Tune the simulation** — scale behaviour lives in
+[`src/core/scale.ts`](src/core/scale.ts), orbital propagation in
+[`src/core/orbit.ts`](src/core/orbit.ts); both are pure and unit-tested, so
+change a formula and the tests tell you what moved.
+
+**Change rendering** — tone mapping, exposure, pixel ratio, starfield and the
+camera live in [`src/scene/renderer.ts`](src/scene/renderer.ts).
+
+Run `npm test` after any change; add a case to the matching file in
+`tests/unit/` when you add data.
 
 ---
 
