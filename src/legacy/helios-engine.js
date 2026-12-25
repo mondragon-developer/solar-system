@@ -14,11 +14,12 @@ import { BODIES } from '../data/bodies';
 import { COMETS } from '../data/comets';
 import { SPACECRAFT } from '../data/spacecraft';
 import { MOONS_BY_PARENT } from '../data/moons';
+import { SCENE_UNITS_PER_KM, AU_IN_SCENE_UNITS } from '../core/scale';
 "use strict";
 addEventListener("error", A => { const i = document.getElementById("loading");
   i && !i.classList.contains("gone") && (i.textContent = "ERROR · " + (A.message || "script failed")) });
-const A = .001,
-  i = 149597.8707,
+const A = SCENE_UNITS_PER_KM,
+  i = AU_IN_SCENE_UNITS,
   E = i,
   M = A => "#" + A.toString(16).padStart(6, "0"),
   I = { value: new THREE.Vector3 },
