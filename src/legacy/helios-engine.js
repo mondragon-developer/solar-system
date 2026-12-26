@@ -19,6 +19,7 @@ import { Orbit as Q } from '../core/orbit';
 import { SUN_POSITION as I } from '../scene/sun';
 import { b, X, d } from '../materials';
 import { createSun } from '../materials/sun';
+import { NOISE_GLSL } from '../scene/shaders';
 import { State as GA } from '../core/state';
 import { $, IA, lA } from '../scene/camera';
 import { L, J, k, F, D, a, V, h } from '../data/content';
@@ -198,6 +199,7 @@ class f { static _rod(A, i, E, M, I, l, x, c) { const s = new THREE.Vector3(M - 
       I = new THREE.Mesh(new THREE.SphereGeometry(E, "mars" === i.id ? 384 : 48, "mars" === i.id ? 192 : 32), new THREE.MeshStandardMaterial({ color: i.color, roughness: .94, metalness: 0 }));
     I.rotation.z = THREE.MathUtils.degToRad(i.tilt), M.add(I), this.scene.add(M);
     "mars" === i.id && n("/assets/textures/mars_dem.png").then(A => { A.wrapS = A.wrapT = THREE.RepeatWrapping; const s = .2 * E; I.material.displacementMap = A, I.material.displacementScale = s, I.material.displacementBias = -.34 * s, I.material.needsUpdate = !0 });
+    i.bands && (I.onBeforeRender = () => { const A = I.material.userData.gasShader; A && (A.uniforms.uTime.value = performance.now() / 1e3) }, I.material.onBeforeCompile = A => { A.uniforms.uTime = { value: 0 }, I.material.userData.gasShader = A, A.fragmentShader = "uniform float uTime;\n" + NOISE_GLSL + A.fragmentShader.replace("#include <map_fragment>", "#ifdef USE_MAP\n vec2 juv=vUv; juv.x+=uTime*0.018*sin(juv.y*42.0); float gn=fbm(vec3(juv*6.0,uTime*0.04)); juv+=vec2(gn,fbm(vec3(juv*9.0+7.0,uTime*0.03)))*0.010; vec4 gtc=texture2D(map,juv); gtc=mapTexelToLinear(gtc); diffuseColor*=gtc;\n#endif") });
     const l = W[i.id],
       x = l ? null : m.svgFor(i),
       c = A => { I.material.map = A, I.material.color.set(16777215), I.material.bumpMap = m.bumpFrom(A), I.material.bumpScale = E * (i.bands ? .003 : .01), i.earthMap ? (I.material.roughnessMap = m.oceanRoughness(A), I.material.roughness = 1) : i.bands && (I.material.roughness = .8), I.material.needsUpdate = !0 }; if (l ? n(l.map).then(c) : m.rasterise(x, 512).then(c), l && l.night) { const A = this.sunBody.mesh;
