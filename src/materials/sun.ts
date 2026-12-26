@@ -64,6 +64,40 @@ void main(){
   #include <encodings_fragment>
 }`;
 
+// Prominences / coronal loops: flame-like plasma tongues at the limb. Additive,
+// so it only adds light (never occludes the scene behind it). The motion is a
+// continuous noise drift plus a periodic "breathing" flare, so it loops with no
+// visible start or end. Deliberately no ACES tone mapping here — that desaturates
+// emissive glows toward grey; we keep the plasma saturated and sRGB-encode only.
+const CORONA_FRAG = /* glsl */ `
+#include <common>
+#include <logdepthbuf_pars_fragment>
+uniform float uTime;
+varying vec3 vDir, vNormalW, vPosW;
+${NOISE_GLSL}
+void main(){
+  #include <logdepthbuf_fragment>
+  vec3 V = normalize(cameraPosition - vPosW);
+  float mu = max(dot(normalize(vNormalW), V), 0.0);
+  float rim = pow(1.0 - mu, 2.0);                 // concentrate at the limb
+  float t = uTime * 0.06;
+  // domain-warped plasma: arcs and tongues of flame
+  vec3 q = vDir * 4.0;
+  float warp = fbm(q + vec3(0.0, t, 0.0));
+  float plasma = fbm(q * 2.1 + warp * 1.7 + vec3(t * 0.5, 0.0, t * 0.3));
+  float tongues = smoothstep(-0.05, 0.55, plasma);
+  // slow breathing flares — periodic, so the loop never shows a seam
+  float flare = 0.5 + 0.5 * sin(uTime * 0.45 + warp * 6.2831);
+  float a = rim * tongues * (0.55 + 0.9 * flare);
+  if (a < 0.008) discard;
+  // red tips -> orange body -> white-hot flare cores
+  vec3 col = mix(vec3(1.0, 0.16, 0.02), vec3(1.0, 0.58, 0.18), tongues);
+  col = mix(col, vec3(1.0, 0.95, 0.78), smoothstep(0.65, 1.0, tongues * flare));
+  col *= 2.1;
+  gl_FragColor = vec4(col * a, a);
+  #include <encodings_fragment>
+}`;
+
 function glowSprite(radius: number): THREE.Sprite {
   const size = 256;
   const canvas = document.createElement('canvas');
@@ -95,10 +129,25 @@ export function createSun(radius: number): THREE.Mesh {
     fragmentShader: PHOTOSPHERE_FRAG,
   });
   const photosphere = new THREE.Mesh(new THREE.SphereGeometry(radius, 96, 64), photoMat);
+
+  // prominence / coronal-loop shell, hugging the limb
+  const coronaMat = new THREE.ShaderMaterial({
+    uniforms: { uTime: { value: 0 } },
+    vertexShader: VERT,
+    fragmentShader: CORONA_FRAG,
+    transparent: true,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    side: THREE.FrontSide,
+  });
+  const corona = new THREE.Mesh(new THREE.SphereGeometry(radius * 1.22, 96, 64), coronaMat);
+  photosphere.add(corona);
   photosphere.add(glowSprite(radius));
 
   photosphere.onBeforeRender = () => {
-    photoMat.uniforms.uTime.value = performance.now() / 1000;
+    const t = performance.now() / 1000;
+    photoMat.uniforms.uTime.value = t;
+    coronaMat.uniforms.uTime.value = t;
   };
 
   return photosphere;
