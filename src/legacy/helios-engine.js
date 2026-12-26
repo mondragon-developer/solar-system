@@ -18,6 +18,7 @@ import { SCENE_UNITS_PER_KM, AU_IN_SCENE_UNITS, TrueScale as AA, VisualScale as 
 import { Orbit as Q } from '../core/orbit';
 import { SUN_POSITION as I } from '../scene/sun';
 import { b, X, d } from '../materials';
+import { createSun } from '../materials/sun';
 import { State as GA } from '../core/state';
 import { $, IA, lA } from '../scene/camera';
 import { L, J, k, F, D, a, V, h } from '../data/content';
@@ -192,8 +193,7 @@ class f { static _rod(A, i, E, M, I, l, x, c) { const s = new THREE.Vector3(M - 
       U = (E.y || 0) / i + x,
       R = E.z / i + c; for (const A of this.tracks) { const E = A.line.geometry.attributes.position.array; for (let M = 0; M < A.count; M++) { const I = ((A.head - 1 - M) % this.N + this.N) % this.N;
         E[3 * M] = (A.buf[3 * I] - s) * i, E[3 * M + 1] = (A.buf[3 * I + 1] - U) * i, E[3 * M + 2] = (A.buf[3 * I + 2] - R) * i } A.line.geometry.setDrawRange(0, A.count), A.line.geometry.attributes.position.needsUpdate = !0 } } } class _ { constructor(A) { this.scene = A, this.bodies = [], this.moonsAll = [], this.comets = [], this.sunSpace = new THREE.Group, A.add(this.sunSpace), this.orbitSpace = new THREE.Group, this.sunSpace.add(this.orbitSpace) } buildSun() { const A = 696.34,
-      i = new THREE.Mesh(new THREE.SphereGeometry(A, 64, 40), new THREE.MeshBasicMaterial({ color: 16764794 })); return m.rasterise('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">\n      <defs><radialGradient id="g"><stop offset="0%" stop-color="rgba(255,214,140,.9)"/>\n      <stop offset="35%" stop-color="rgba(255,170,80,.32)"/>\n      <stop offset="100%" stop-color="rgba(255,150,60,0)"/></radialGradient></defs>\n      <rect width="256" height="256" fill="url(#g)"/></svg>', 256).then(E => { const M = new THREE.Sprite(new THREE.SpriteMaterial({ map: E, blending: THREE.AdditiveBlending, depthWrite: !1 }));
-      M.scale.setScalar(10 * A), i.add(M) }), i.add(new THREE.PointLight(16773852, 1.9, 0, 0)), this.sunSpace.add(i), this.sunMesh = i, this.sunTrueR = A, this.sunR = A, this.sunBody = { def: { id: "sol", name: "Sun", type: "G2V STAR", isStar: !0, km: 696340, color: 16764794, mass: "1.99×10³⁰ kg", temp: 5505, rot: 609.6, features: [] }, mesh: i, moons: [], markers: [], parent: null, r: A, trueR: A, log: { x: 0, y: 0, z: 0 }, hiRes: !0, terrain: null, stdMaterial: null }, i } buildPlanet(i) { const E = i.km * A,
+      i = createSun(A); return i.add(new THREE.PointLight(16773852, 1.9, 0, 0)), this.sunSpace.add(i), this.sunMesh = i, this.sunTrueR = A, this.sunR = A, this.sunBody = { def: { id: "sol", name: "Sun", type: "G2V STAR", isStar: !0, km: 696340, color: 16764794, mass: "1.99×10³⁰ kg", temp: 5505, rot: 609.6, features: [] }, mesh: i, moons: [], markers: [], parent: null, r: A, trueR: A, log: { x: 0, y: 0, z: 0 }, hiRes: !0, terrain: null, stdMaterial: null }, i } buildPlanet(i) { const E = i.km * A,
       M = new THREE.Group,
       I = new THREE.Mesh(new THREE.SphereGeometry(E, 48, 32), new THREE.MeshStandardMaterial({ color: i.color, roughness: .94, metalness: 0 }));
     I.rotation.z = THREE.MathUtils.degToRad(i.tilt), M.add(I), this.scene.add(M); const l = W[i.id],
