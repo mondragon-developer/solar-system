@@ -24,6 +24,7 @@ import { initTour } from './features/tour';
 import { initShareLink } from './features/sharelink';
 import { initSizeCompare } from './features/sizecompare';
 import { initEvents } from './features/events';
+import { initRedSpot } from './features/redspot';
 
 // Mission animations: triggered by a button when the relevant body is focused.
 initVenera(); // Venera descent to Venus
@@ -48,6 +49,9 @@ initSizeCompare();
 
 // Cosmic events timeline.
 initEvents();
+
+// Jupiter's Great Red Spot.
+initRedSpot();
 
 // Fire-and-forget: never let an analytics/persistence hiccup affect the scene.
 void initDataGateway().catch((err) => {
