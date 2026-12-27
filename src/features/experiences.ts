@@ -24,6 +24,7 @@ import { openSequence as openSeasons } from './seasons';
 import { openSequence as openSolarStorm } from './solarstorm';
 import { openSequence as openVoyager } from './voyager';
 import { openVeneraSequence } from './venera';
+import { openKuiper } from './kuiper';
 
 const isES = () => {
   try {
@@ -47,6 +48,12 @@ interface Group {
 }
 
 const GROUPS: Group[] = [
+  {
+    en: 'JOURNEYS', es: 'VIAJES',
+    items: [
+      { icon: '🚀', run: () => openKuiper(), en: 'Voyage to the edge (Kuiper Belt)', es: 'Viaje al borde (cinturón de Kuiper)' },
+    ],
+  },
   {
     en: 'PHENOMENA', es: 'FENÓMENOS',
     items: [
