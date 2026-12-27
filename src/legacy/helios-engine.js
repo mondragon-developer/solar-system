@@ -99,7 +99,7 @@ function e(A) { N.push(A), 1 === N.length && z() }
 function z() {
   (window.requestIdleCallback || (A => setTimeout(() => A({ timeRemaining: () => 12 }), 120)))(A => { do { N.shift()() } while (N.length && A.timeRemaining() > 8);
     N.length && z() }) }
-const H = { phobos: [1, .81, .67], deimos: [1, .81, .73], dimorphos: [1, .98, .66] };
+const H = { phobos: [1, .81, .67], deimos: [1, .81, .73], dimorphos: [1, .98, .66], didymos: [1, .84, .95], apophis: [1, .58, .48] };
 const DEM_MOON = { moon: ["moon_dem.png", .055], callisto: ["callisto_dem.jpg", .045], ganymede: ["ganymede_dem.jpg", .045], rhea: ["rhea_dem.jpg", .05], iapetus: ["iapetus_dem.jpg", .05], mimas: ["mimas_dem.jpg", .07], dione: ["dione_dem.jpg", .05] };
 
 function T(A, i) { const E = H[i]; if (!E) return A; const M = A.attributes.position,
@@ -198,7 +198,7 @@ class f { static _rod(A, i, E, M, I, l, x, c) { const s = new THREE.Vector3(M - 
         E[3 * M] = (A.buf[3 * I] - s) * i, E[3 * M + 1] = (A.buf[3 * I + 1] - U) * i, E[3 * M + 2] = (A.buf[3 * I + 2] - R) * i } A.line.geometry.setDrawRange(0, A.count), A.line.geometry.attributes.position.needsUpdate = !0 } } } class _ { constructor(A) { this.scene = A, this.bodies = [], this.moonsAll = [], this.comets = [], this.sunSpace = new THREE.Group, A.add(this.sunSpace), this.orbitSpace = new THREE.Group, this.sunSpace.add(this.orbitSpace) } buildSun() { const A = 696.34,
       i = createSun(A); return i.add(new THREE.PointLight(16773852, 1.9, 0, 0)), this.sunSpace.add(i), this.sunMesh = i, this.sunTrueR = A, this.sunR = A, this.sunBody = { def: { id: "sol", name: "Sun", type: "G2V STAR", isStar: !0, km: 696340, color: 16764794, mass: "1.99×10³⁰ kg", temp: 5505, rot: 609.6, features: [] }, mesh: i, moons: [], markers: [], parent: null, r: A, trueR: A, log: { x: 0, y: 0, z: 0 }, hiRes: !0, terrain: null, stdMaterial: null }, i } buildPlanet(i) { const E = i.km * A,
       M = new THREE.Group,
-      I = new THREE.Mesh(new THREE.SphereGeometry(E, "mars" === i.id ? 384 : 48, "mars" === i.id ? 192 : 32), new THREE.MeshStandardMaterial({ color: i.color, roughness: .94, metalness: 0 }));
+      I = new THREE.Mesh(T(new THREE.SphereGeometry(E, "mars" === i.id ? 384 : H[i.id] ? 96 : 48, "mars" === i.id ? 192 : H[i.id] ? 64 : 32), i.id), new THREE.MeshStandardMaterial({ color: i.color, roughness: .94, metalness: 0 }));
     I.rotation.z = THREE.MathUtils.degToRad(i.tilt), M.add(I), this.scene.add(M);
     "mars" === i.id && n("/assets/textures/mars_dem.png").then(A => { A.wrapS = A.wrapT = THREE.RepeatWrapping; const s = .2 * E; I.material.displacementMap = A, I.material.displacementScale = s, I.material.displacementBias = -.34 * s, I.material.needsUpdate = !0 });
     (i.bands || "venus" === i.id) && (I.onBeforeRender = () => { const A = I.material.userData.gasShader; A && (A.uniforms.uTime.value = performance.now() / 1e3) }, I.material.onBeforeCompile = A => { A.uniforms.uTime = { value: 0 }, I.material.userData.gasShader = A, A.fragmentShader = "uniform float uTime;\n" + NOISE_GLSL + A.fragmentShader.replace("#include <map_fragment>", "#ifdef USE_MAP\n vec2 juv=vUv; juv.x+=uTime*0.018*sin(juv.y*42.0); float gn=fbm(vec3(juv*6.0,uTime*0.04)); juv+=vec2(gn,fbm(vec3(juv*9.0+7.0,uTime*0.03)))*0.010; vec4 gtc=texture2D(map,juv); gtc=mapTexelToLinear(gtc); diffuseColor*=gtc;\n#endif") });
