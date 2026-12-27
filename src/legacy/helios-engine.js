@@ -100,6 +100,7 @@ function z() {
   (window.requestIdleCallback || (A => setTimeout(() => A({ timeRemaining: () => 12 }), 120)))(A => { do { N.shift()() } while (N.length && A.timeRemaining() > 8);
     N.length && z() }) }
 const H = { phobos: [1, .81, .67], deimos: [1, .81, .73], dimorphos: [1, .98, .66] };
+const DEM_MOON = { moon: ["moon_dem.png", .055], callisto: ["callisto_dem.jpg", .045], ganymede: ["ganymede_dem.jpg", .045], rhea: ["rhea_dem.jpg", .05], iapetus: ["iapetus_dem.jpg", .05], mimas: ["mimas_dem.jpg", .07], dione: ["dione_dem.jpg", .05] };
 
 function T(A, i) { const E = H[i]; if (!E) return A; const M = A.attributes.position,
     I = new THREE.Vector3,
@@ -229,8 +230,8 @@ class f { static _rod(A, i, E, M, I, l, x, c) { const s = new THREE.Vector3(M - 
       I = new THREE.Color(E.c),
       l = { low: I.clone().multiplyScalar(.42).getHex(), mid: E.c, high: I.clone().lerp(new THREE.Color(16777215), .55).getHex() },
       x = { id: E.n.toLowerCase(), name: E.n, type: E.type || `MOON OF ${i.def.name.toUpperCase()}`, isMoon: !0, parentName: i.def.name, km: E.rKm, dKm: E.dKm, period: Math.abs(E.p), retro: E.p < 0, color: E.c, craters: !1 !== E.craters, palette: l, sea: -.3, relief: E.relief ?? Math.max(1.5, .006 * E.rKm), features: E.features || [] },
-      c = E.model ? f[E.model](M) : new THREE.Mesh(T(new THREE.SphereGeometry(M, "moon" === x.id ? 320 : H[x.id] ? 56 : 32, "moon" === x.id ? 160 : H[x.id] ? 38 : 22), x.id), new THREE.MeshStandardMaterial({ color: E.c, roughness: .97, metalness: 0 }));
-    i.group.add(c); "moon" === x.id && n("/assets/textures/moon_dem.png", !1).then(A => { const sc = .055 * M; c.material.displacementMap = A, c.material.displacementScale = sc, c.material.displacementBias = -.5 * sc, c.material.needsUpdate = !0 }); let s = null; const U = E.model ? null : W[x.id];
+      c = E.model ? f[E.model](M) : new THREE.Mesh(T(new THREE.SphereGeometry(M, DEM_MOON[x.id] ? 320 : H[x.id] ? 56 : 32, DEM_MOON[x.id] ? 160 : H[x.id] ? 38 : 22), x.id), new THREE.MeshStandardMaterial({ color: E.c, roughness: .97, metalness: 0 }));
+    i.group.add(c); DEM_MOON[x.id] && n("/assets/textures/" + DEM_MOON[x.id][0], !1).then(A => { const sc = DEM_MOON[x.id][1] * M; c.material.displacementMap = A, c.material.displacementScale = sc, c.material.displacementBias = -.5 * sc, c.material.needsUpdate = !0 }); let s = null; const U = E.model ? null : W[x.id];
     U ? n(U.map).then(A => { c.material.map = A, c.material.color.set(16777215), c.material.bumpMap = m.bumpFrom(A), c.material.bumpScale = .012 * M, c.material.needsUpdate = !0 }) : E.model || (s = m.svgFor(x), m.rasterise(s, 256).then(A => { c.material.map = A, c.material.color.set(16777215), c.material.needsUpdate = !0 })); const R = this._featureAnchors(c, x, M),
       G = { def: x, mesh: c, parent: i, svg: s, markers: R, moons: [], r: M, trueR: M, rKm: E.rKm, dKm: E.dKm, dScene: E.dKm * A, period: E.p, phase: 6.28 * Math.random(), log: { x: 0, z: 0 }, l2: !!E.l2, haloKm: E.haloKm || 0, hiRes: !!E.model || !!U, terrain: E.model || U || H[x.id] ? {} : null, stdMaterial: E.model ? null : c.material }; return this.moonsAll.push(G), G } _featureAnchors(A, i, E) { return (i.features || []).map(i => { const M = new THREE.Object3D; return M.position.copy(_.latLon(i.lat, i.lon, 1.001 * E)), M.userData = i, A.add(M), M }) } static latLon(A, i, E) { const M = (90 - A) * Math.PI / 180,
       I = (i + 180) * Math.PI / 180; return new THREE.Vector3(-E * Math.sin(M) * Math.cos(I), E * Math.cos(M), E * Math.sin(M) * Math.sin(I)) } buildComet(i) { const E = i.nucKm * A,
