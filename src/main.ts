@@ -21,6 +21,7 @@ import { initApollo } from './features/apollo';
 import { initCassini } from './features/cassini';
 import { initVoyager } from './features/voyager';
 import { initTour } from './features/tour';
+import { initShareLink } from './features/sharelink';
 
 // Mission animations: triggered by a button when the relevant body is focused.
 initVenera(); // Venera descent to Venus
@@ -36,6 +37,9 @@ initVoyager(); // Voyager 1 Pale Blue Dot
 
 // Guided narrated tour of the system.
 initTour();
+
+// Shareable deep links (URL hash <-> focused body).
+initShareLink();
 
 // Fire-and-forget: never let an analytics/persistence hiccup affect the scene.
 void initDataGateway().catch((err) => {
