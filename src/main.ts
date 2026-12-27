@@ -23,6 +23,7 @@ import { initVoyager } from './features/voyager';
 import { initTour } from './features/tour';
 import { initShareLink } from './features/sharelink';
 import { initSizeCompare } from './features/sizecompare';
+import { initEvents } from './features/events';
 
 // Mission animations: triggered by a button when the relevant body is focused.
 initVenera(); // Venera descent to Venus
@@ -44,6 +45,9 @@ initShareLink();
 
 // Educational size comparator.
 initSizeCompare();
+
+// Cosmic events timeline.
+initEvents();
 
 // Fire-and-forget: never let an analytics/persistence hiccup affect the scene.
 void initDataGateway().catch((err) => {
