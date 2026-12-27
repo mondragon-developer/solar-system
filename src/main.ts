@@ -28,6 +28,7 @@ import { initRedSpot } from './features/redspot';
 import { initSeasons } from './features/seasons';
 import { initSolarStorm } from './features/solarstorm';
 import { initLagrange } from './features/lagrange';
+import { initIo } from './features/io';
 import { initExperiences } from './features/experiences';
 
 // Mission animations: triggered by a button when the relevant body is focused.
@@ -65,6 +66,9 @@ initSolarStorm();
 
 // Lagrange points.
 initLagrange();
+
+// Io volcanoes.
+initIo();
 
 // Experiences hub (discovery menu).
 initExperiences();
