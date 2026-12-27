@@ -29,6 +29,7 @@ import { initSeasons } from './features/seasons';
 import { initSolarStorm } from './features/solarstorm';
 import { initLagrange } from './features/lagrange';
 import { initIo } from './features/io';
+import { initEnceladus } from './features/enceladus';
 import { initExperiences } from './features/experiences';
 
 // Mission animations: triggered by a button when the relevant body is focused.
@@ -69,6 +70,9 @@ initLagrange();
 
 // Io volcanoes.
 initIo();
+
+// Enceladus geysers.
+initEnceladus();
 
 // Experiences hub (discovery menu).
 initExperiences();

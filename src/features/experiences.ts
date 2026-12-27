@@ -26,6 +26,7 @@ import { openSequence as openVoyager } from './voyager';
 import { openVeneraSequence } from './venera';
 import { openKuiper } from './kuiper';
 import { openIo } from './io';
+import { openEnceladus } from './enceladus';
 
 const isES = () => {
   try {
@@ -62,6 +63,7 @@ const GROUPS: Group[] = [
       { icon: '🌑', run: () => openEclipse('solar'), en: 'Total solar eclipse', es: 'Eclipse solar total' },
       { icon: '🌕', run: () => openEclipse('lunar'), en: 'Total lunar eclipse', es: 'Eclipse lunar total' },
       { icon: '🌋', body: 'io', run: () => openIo(), en: 'Io’s volcanoes', es: 'Volcanes de Ío' },
+      { icon: '❄️', body: 'enceladus', run: () => openEnceladus(), en: 'Enceladus geysers', es: 'Géiseres de Encélado' },
       { icon: '🌀', body: 'jupiter', run: () => openRedSpot(), en: 'The Great Red Spot', es: 'La Gran Mancha Roja' },
       { icon: '🌍', body: 'earth', run: () => openSeasons(), en: 'Seasons & axial tilt', es: 'Estaciones e inclinación' },
       { icon: '🛰', body: 'jwst', run: () => openLagrange(), en: 'Lagrange points', es: 'Puntos de Lagrange' },
