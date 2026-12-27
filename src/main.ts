@@ -15,6 +15,7 @@ import { initDart } from './features/dart';
 import { initHuygens } from './features/huygens';
 import { initApophis } from './features/apophis';
 import { initNewHorizons } from './features/newhorizons';
+import { initPerseverance } from './features/perseverance';
 import { initTour } from './features/tour';
 
 // Mission animations: triggered by a button when the relevant body is focused.
@@ -23,6 +24,7 @@ initDart(); // DART impact on Dimorphos
 initHuygens(); // Huygens descent to Titan
 initApophis(); // Apophis 2029 Earth flyby
 initNewHorizons(); // New Horizons flyby of Pluto
+initPerseverance(); // Perseverance sky-crane landing on Mars
 
 // Guided narrated tour of the system.
 initTour();
