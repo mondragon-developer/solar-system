@@ -26,6 +26,7 @@ import { initSizeCompare } from './features/sizecompare';
 import { initEvents } from './features/events';
 import { initRedSpot } from './features/redspot';
 import { initSeasons } from './features/seasons';
+import { initSolarStorm } from './features/solarstorm';
 
 // Mission animations: triggered by a button when the relevant body is focused.
 initVenera(); // Venera descent to Venus
@@ -56,6 +57,9 @@ initRedSpot();
 
 // Seasons & axial tilt.
 initSeasons();
+
+// Solar storm (space weather).
+initSolarStorm();
 
 // Fire-and-forget: never let an analytics/persistence hiccup affect the scene.
 void initDataGateway().catch((err) => {
