@@ -18,6 +18,7 @@ import { initNewHorizons } from './features/newhorizons';
 import { initPerseverance } from './features/perseverance';
 import { initParker } from './features/parker';
 import { initApollo } from './features/apollo';
+import { initCassini } from './features/cassini';
 import { initTour } from './features/tour';
 
 // Mission animations: triggered by a button when the relevant body is focused.
@@ -29,6 +30,7 @@ initNewHorizons(); // New Horizons flyby of Pluto
 initPerseverance(); // Perseverance sky-crane landing on Mars
 initParker(); // Parker Solar Probe dive into the corona
 initApollo(); // Apollo 11 Moon landing
+initCassini(); // Cassini Grand Finale dive into Saturn
 
 // Guided narrated tour of the system.
 initTour();
