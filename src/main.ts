@@ -14,12 +14,16 @@ import { initVenera } from './features/venera';
 import { initDart } from './features/dart';
 import { initHuygens } from './features/huygens';
 import { initApophis } from './features/apophis';
+import { initTour } from './features/tour';
 
 // Mission animations: triggered by a button when the relevant body is focused.
 initVenera(); // Venera descent to Venus
 initDart(); // DART impact on Dimorphos
 initHuygens(); // Huygens descent to Titan
 initApophis(); // Apophis 2029 Earth flyby
+
+// Guided narrated tour of the system.
+initTour();
 
 // Fire-and-forget: never let an analytics/persistence hiccup affect the scene.
 void initDataGateway().catch((err) => {
