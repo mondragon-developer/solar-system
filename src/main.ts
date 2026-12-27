@@ -10,6 +10,10 @@
 import './three-bootstrap';
 import './legacy/helios-engine.js';
 import { initDataGateway } from './data/gateway';
+import { initVenera } from './features/venera';
+
+// Venera descent sequence: a button on Venus + an auto-offer at the surface.
+initVenera();
 
 // Fire-and-forget: never let an analytics/persistence hiccup affect the scene.
 void initDataGateway().catch((err) => {
