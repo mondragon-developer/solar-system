@@ -25,6 +25,7 @@ import { initShareLink } from './features/sharelink';
 import { initSizeCompare } from './features/sizecompare';
 import { initEvents } from './features/events';
 import { initRedSpot } from './features/redspot';
+import { initSeasons } from './features/seasons';
 
 // Mission animations: triggered by a button when the relevant body is focused.
 initVenera(); // Venera descent to Venus
@@ -52,6 +53,9 @@ initEvents();
 
 // Jupiter's Great Red Spot.
 initRedSpot();
+
+// Seasons & axial tilt.
+initSeasons();
 
 // Fire-and-forget: never let an analytics/persistence hiccup affect the scene.
 void initDataGateway().catch((err) => {
