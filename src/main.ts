@@ -11,9 +11,11 @@ import './three-bootstrap';
 import './legacy/helios-engine.js';
 import { initDataGateway } from './data/gateway';
 import { initVenera } from './features/venera';
+import { initDart } from './features/dart';
 
-// Venera descent sequence: a button on Venus + an auto-offer at the surface.
-initVenera();
+// Mission animations: triggered by a button when the relevant body is focused.
+initVenera(); // Venera descent to Venus
+initDart(); // DART impact on Dimorphos
 
 // Fire-and-forget: never let an analytics/persistence hiccup affect the scene.
 void initDataGateway().catch((err) => {
