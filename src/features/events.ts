@@ -8,6 +8,7 @@
  * Self-contained: reads window.HELIOS_APP for state + registry + select().
  */
 // @ts-nocheck
+import { openEclipse } from './eclipse';
 
 const isES = () => {
   try {
@@ -23,6 +24,7 @@ interface Ev {
   date: string; // YYYY-MM-DD
   icon: string;
   body?: string; // registry id to focus
+  eclipse?: 'solar' | 'lunar'; // if set, "GO" opens the eclipse simulation
   en: [string, string];
   es: [string, string];
 }
@@ -31,7 +33,7 @@ interface Ev {
 // dates of each event.
 const EVENTS: Ev[] = [
   {
-    date: '2026-08-12', icon: '🌑', body: 'sol',
+    date: '2026-08-12', icon: '🌑', body: 'sol', eclipse: 'solar',
     en: ['Total solar eclipse', 'The Moon’s shadow sweeps across Iceland and northern Spain — the first totality in Europe since 1999.'],
     es: ['Eclipse solar total', 'La sombra de la Luna cruza Islandia y el norte de España — la primera totalidad en Europa desde 1999.'],
   },
@@ -46,12 +48,12 @@ const EVENTS: Ev[] = [
     es: ['Marte en oposición', 'Marte queda opuesto al Sol — en su punto más cercano, brillante y visible toda la noche.'],
   },
   {
-    date: '2027-08-02', icon: '🌑', body: 'sol',
+    date: '2027-08-02', icon: '🌑', body: 'sol', eclipse: 'solar',
     en: ['The “Great” solar eclipse', 'Totality lasts 6m 23s over Egypt and Saudi Arabia — the longest on land until 2114.'],
     es: ['El “Gran” eclipse solar', 'La totalidad dura 6 min 23 s sobre Egipto y Arabia — la más larga en tierra hasta 2114.'],
   },
   {
-    date: '2028-12-31', icon: '🌕', body: 'moon',
+    date: '2028-12-31', icon: '🌕', body: 'moon', eclipse: 'lunar',
     en: ['Total lunar eclipse', 'The full Moon slides fully into Earth’s shadow and turns blood-red to end the year.'],
     es: ['Eclipse lunar total', 'La Luna llena entra del todo en la sombra de la Tierra y se tiñe de rojo para cerrar el año.'],
   },
@@ -128,6 +130,10 @@ export function initEvents(): void {
       }
     }
     toggle(false);
+    if (ev.eclipse) {
+      const [title, subtitle] = isES() ? ev.es : ev.en;
+      setTimeout(() => openEclipse(ev.eclipse, { title: title.toUpperCase(), subtitle }), 350);
+    }
   };
 
   const render = () => {
