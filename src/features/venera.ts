@@ -237,23 +237,32 @@ export function openVeneraSequence(): void {
 /** A tiny self-contained scene: the descent craft, streaming haze, rising ground. */
 function buildDescentScene() {
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(0x3a2410);
-  scene.fog = new THREE.FogExp2(0xc98f3e, 0.03);
+  scene.background = new THREE.Color(0x30200f);
+  // Thick sulfuric haze: light is deeply diffuse on Venus, so the far field fades
+  // to orange murk rather than brightening.
+  scene.fog = new THREE.FogExp2(0xb07e3a, 0.042);
 
   const camera = new THREE.PerspectiveCamera(52, 1, 0.1, 400);
   camera.position.set(2.4, 1.6, 6.2);
   camera.lookAt(0, 0.3, 0);
 
-  // Lighting — a hazy, directionless Venusian glow with a weak sun from above.
-  scene.add(new THREE.HemisphereLight(0xffd9a0, 0x6b3b16, 1.15));
-  const sun = new THREE.DirectionalLight(0xfff0d8, 1.1);
-  sun.position.set(3, 8, 4);
+  // Lighting — Venus's surface gets almost no direct sun through the clouds, so
+  // lean on a soft amber hemisphere glow with only a faint directional key.
+  scene.add(new THREE.HemisphereLight(0xe7b273, 0x512e12, 0.85));
+  const sun = new THREE.DirectionalLight(0xffdca6, 0.35);
+  sun.position.set(2, 7, 3);
   scene.add(sun);
 
   // ---- The probe (Venera descent craft) ----
   const probe = new THREE.Group();
-  const metal = new THREE.MeshStandardMaterial({ color: 0xb8b0a2, metalness: 0.7, roughness: 0.45 });
-  const metalDark = new THREE.MeshStandardMaterial({ color: 0x6f6a60, metalness: 0.6, roughness: 0.6 });
+  // Subtle warm emissive stands in for the diffuse Venusian glow filling shadows,
+  // so the craft's shadowed faces (e.g. the aerobrake underside) don't read black.
+  const metal = new THREE.MeshStandardMaterial({
+    color: 0xc3bcae, metalness: 0.55, roughness: 0.5, emissive: 0x2a2014, emissiveIntensity: 1,
+  });
+  const metalDark = new THREE.MeshStandardMaterial({
+    color: 0x8f887c, metalness: 0.45, roughness: 0.62, emissive: 0x332614, emissiveIntensity: 1,
+  });
 
   const vessel = new THREE.Mesh(new THREE.SphereGeometry(1, 40, 28), metal);
   probe.add(vessel);
@@ -380,7 +389,7 @@ function makeVenusGroundTexture(): THREE.Texture {
   c.width = 512;
   c.height = 512;
   const g = c.getContext('2d')!;
-  g.fillStyle = '#b07838';
+  g.fillStyle = '#8a5e2c';
   g.fillRect(0, 0, 512, 512);
   for (let i = 0; i < 4200; i++) {
     const x = Math.random() * 512;
@@ -389,8 +398,8 @@ function makeVenusGroundTexture(): THREE.Texture {
     const dark = Math.random() < 0.5;
     g.beginPath();
     g.fillStyle = dark
-      ? `rgba(90,56,26,${0.05 + Math.random() * 0.1})`
-      : `rgba(214,170,110,${0.05 + Math.random() * 0.12})`;
+      ? `rgba(74,46,20,${0.06 + Math.random() * 0.1})`
+      : `rgba(186,146,92,${0.05 + Math.random() * 0.11})`;
     g.ellipse(x, y, r, r * (0.6 + Math.random() * 0.5), Math.random() * 6.28, 0, 6.28);
     g.fill();
   }
@@ -456,6 +465,7 @@ function injectStyles(): void {
     display:flex;align-items:flex-end;justify-content:center;
     background:#120b06 url('/assets/textures/venera_surface.jpg') center/cover no-repeat;}
   #venera-overlay.show-photo .vo-photo{opacity:1;}
+  #venera-overlay.show-photo .vo-canvas{opacity:0;transition:opacity 1s ease;}
   #venera-overlay.show-photo .vo-hud{opacity:0;transition:opacity .8s;}
   #venera-overlay .vo-photo img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;
     object-position:center;opacity:0;transition:opacity 1s ease;}
