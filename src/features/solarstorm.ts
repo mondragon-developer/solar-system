@@ -11,6 +11,7 @@
  */
 // @ts-nocheck
 import * as THREE from 'three';
+import { createSun } from '../materials/sun';
 
 const isES = () => {
   try {
@@ -197,30 +198,15 @@ function buildSun() {
 
   scene.add(new THREE.AmbientLight(0xffffff, 1));
 
-  // plasma Sun
-  const sunUnif = { uT: { value: 0 }, uFlare: { value: 0 } };
-  const sun = new THREE.Mesh(
-    new THREE.SphereGeometry(10, 96, 64),
-    new THREE.ShaderMaterial({
-      uniforms: sunUnif,
-      vertexShader: 'varying vec3 vP;varying vec3 vN;void main(){vP=position;vN=normalize(normalMatrix*normal);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-      fragmentShader: SUN_FRAG,
-    })
-  );
+  // The SAME real photosphere + corona as the main scene (real SDO sun.jpg,
+  // convective shimmer, limb darkening, animated prominences) — consistent look.
+  const sun = createSun(10);
   scene.add(sun);
+  sun.children.forEach((ch: any) => { if (ch.isSprite) ch.scale.multiplyScalar(0.5); });
 
-  // corona
-  const corona = new THREE.Mesh(
-    new THREE.SphereGeometry(10, 64, 48),
-    new THREE.ShaderMaterial({
-      transparent: true, blending: THREE.AdditiveBlending, side: THREE.BackSide, depthWrite: false,
-      uniforms: { uT: { value: 0 } },
-      vertexShader: 'varying vec3 vN;void main(){vN=normalize(normalMatrix*normal);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-      fragmentShader: 'varying vec3 vN;uniform float uT;void main(){float e=pow(1.-abs(vN.z),2.2);float fl=0.7+0.3*sin(atan(vN.y,vN.x)*10.+uT);gl_FragColor=vec4(1.0,0.72,0.35,e*fl*0.8);}',
-    })
-  );
-  corona.scale.setScalar(1.35);
-  scene.add(corona);
+  // active-region glow that swells during the build-up (brightens the flare site)
+  const arGlow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex(), color: 0xffe6b0, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }));
+  arGlow.position.set(4.5, 2.6, 7.6); arGlow.scale.setScalar(5); scene.add(arGlow);
 
   // active-region / flare flash (additive sprite anchored on the limb toward camera)
   const flash = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex(), color: 0xffffff, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }));
@@ -251,16 +237,15 @@ function buildSun() {
   scene.add(cme);
 
   const update = (p: number, t: number) => {
-    sunUnif.uT.value = t;
-    (corona.material as any).uniforms.uT.value = t;
-    // active region brightens p .1->.3
+    sun.rotation.y = t * 0.03; // photosphere self-animates via onBeforeRender
+    // active region brightens p .1->.3, swelling the glow at the flare site
     const ar = Math.max(0, Math.min(1, (p - 0.12) / 0.14));
-    sunUnif.uFlare.value = ar * 0.7;
 
     // flare flash p .28->.42 (sharp peak)
     const fl = p > 0.26 && p < 0.44 ? Math.sin(((p - 0.26) / 0.18) * Math.PI) : 0;
     (flash.material as any).opacity = fl * 1.6;
-    sunUnif.uFlare.value = Math.max(sunUnif.uFlare.value, fl);
+    (arGlow.material as any).opacity = Math.max(ar * 0.6, fl * 0.9);
+    arGlow.scale.setScalar(5 + ar * 3 + fl * 6);
     (loop.material as any).opacity = Math.max(0, Math.min(1, (p - 0.24) / 0.1)) * (1 - Math.max(0, (p - 0.5) / 0.15)) * 0.9;
 
     // CME launch p .44 -> .72, expands toward camera and fades
@@ -304,9 +289,11 @@ function buildEarth() {
   sunlight.position.set(-6, 2, 6);
   scene.add(sunlight);
 
+  const eTex = new THREE.TextureLoader().load('/assets/textures/earth_day.jpg');
+  eTex.encoding = THREE.sRGBEncoding;
   const earth = new THREE.Mesh(
     new THREE.SphereGeometry(5.2, 64, 48),
-    new THREE.MeshStandardMaterial({ map: earthTex(), roughness: 0.9, metalness: 0 })
+    new THREE.MeshStandardMaterial({ map: eTex, roughness: 0.92, metalness: 0, emissive: 0x0a1424, emissiveIntensity: 0.35 })
   );
   scene.add(earth);
 
@@ -321,6 +308,24 @@ function buildEarth() {
   );
   atmo.scale.setScalar(1.08);
   scene.add(atmo);
+
+  // bow shock — the glow where the solar wind piles up against the magnetosphere
+  // on the Sun-facing (-X) side; brightens as the storm hits.
+  const bowMat = new THREE.ShaderMaterial({
+    transparent: true, blending: THREE.AdditiveBlending, side: THREE.FrontSide, depthWrite: false,
+    uniforms: { uT: { value: 0 }, uI: { value: 0 } },
+    vertexShader: 'varying vec3 vP;varying vec3 vN;void main(){vP=position;vN=normalize(normalMatrix*normal);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+    fragmentShader: `varying vec3 vP;varying vec3 vN;uniform float uT,uI;
+      void main(){ vec3 pn=normalize(vP);
+        float day=smoothstep(-0.25,0.7,-pn.x);
+        float rim=pow(max(1.-abs(vN.z),0.0),1.6);
+        float ripple=0.65+0.35*sin(pn.y*16.+pn.z*16.-uT*5.0);
+        float a=day*rim*ripple*uI*1.9;
+        vec3 col=mix(vec3(0.55,0.85,1.0), vec3(1.0,0.95,0.9), day*0.5);
+        gl_FragColor=vec4(col, a); }`,
+  });
+  const bow = new THREE.Mesh(new THREE.SphereGeometry(6.7, 48, 32), bowMat);
+  scene.add(bow);
 
   // magnetosphere field lines (compressed on the sun side, -X)
   const field = new THREE.Group();
@@ -344,19 +349,23 @@ function buildEarth() {
   }
   scene.add(field);
 
-  // incoming CME plasma stream from -X (sun side)
+  // incoming solar wind / CME plasma: fine fast streaks flowing from the Sun side
+  // (-X) that bow around the magnetosphere instead of hitting Earth — a real
+  // solar-wind look, not round dots.
+  const M = 900;
+  const streakLen = 3.2;
   const streamGeo = new THREE.BufferGeometry();
-  const N = 420;
-  const spos = new Float32Array(N * 3);
-  const sseed = new Float32Array(N);
-  for (let i = 0; i < N; i++) {
-    spos[i * 3] = -30 - Math.random() * 40;
-    spos[i * 3 + 1] = (Math.random() - 0.5) * 24;
-    spos[i * 3 + 2] = (Math.random() - 0.5) * 24;
-    sseed[i] = Math.random();
+  const segPos = new Float32Array(M * 2 * 3);
+  const segCol = new Float32Array(M * 2 * 3);
+  const heads: any[] = [];
+  for (let i = 0; i < M; i++) {
+    const ang = Math.random() * Math.PI * 2;
+    const baseR = 0.4 + Math.random() * 17;
+    heads.push({ x: -36 - Math.random() * 46, ang, baseR, spd: 0.7 + Math.random() * 0.6 });
   }
-  streamGeo.setAttribute('position', new THREE.BufferAttribute(spos, 3));
-  const stream = new THREE.Points(streamGeo, new THREE.PointsMaterial({ color: 0xff8fbf, size: 2.2, map: glowTex(), transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }));
+  streamGeo.setAttribute('position', new THREE.BufferAttribute(segPos, 3));
+  streamGeo.setAttribute('color', new THREE.BufferAttribute(segCol, 3));
+  const stream = new THREE.LineSegments(streamGeo, new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }));
   scene.add(stream);
 
   // aurora rings at the poles
@@ -382,16 +391,31 @@ function buildEarth() {
     earth.rotation.y = t * 0.12;
     // field lines appear as earth scene comes in
     field.children.forEach((l: any, i: number) => { l.material.opacity = 0.28 * mix; });
-    // CME stream sweeps in p .72 -> .9
-    const cp = Math.max(0, Math.min(1, (p - 0.72) / 0.16));
-    (stream.material as any).opacity = Math.sin(cp * Math.PI) * 0.9 * mix;
-    const pos = streamGeo.attributes.position;
-    for (let i = 0; i < N; i++) {
-      let x = pos.getX(i) + (6 + sseed[i] * 10);
-      if (x > -6) x = -40 - Math.random() * 30; // recycle before hitting earth
-      pos.setX(i, x);
+    // CME stream sweeps in p .72 -> .9, deflecting around the magnetosphere
+    const cp = Math.max(0, Math.min(1, (p - 0.72) / 0.18));
+    (stream.material as any).opacity = Math.sin(cp * Math.PI) * 0.95 * mix;
+    const spd = 0.9 + cp * 1.4;
+    for (let i = 0; i < M; i++) {
+      const h = heads[i];
+      h.x += h.spd * spd;
+      if (h.x > 12) h.x = -40 - Math.random() * 30; // recycle far on the Sun side
+      // bow-shock deflection: streaks that would hit Earth bow outward near the dayside
+      const near = Math.max(0, 1 - Math.abs(h.x) / 11);
+      let r = h.baseR;
+      if (r < 7.2) r += near * (7.2 - r) * 1.15;
+      const y = Math.sin(h.ang) * r, z = Math.cos(h.ang) * r;
+      const b = i * 6;
+      // head (bright pale-blue plasma) -> tail (faint pink), trailing in -X
+      segPos[b] = h.x; segPos[b + 1] = y; segPos[b + 2] = z;
+      segPos[b + 3] = h.x - streakLen; segPos[b + 4] = y; segPos[b + 5] = z;
+      segCol[b] = 1.0; segCol[b + 1] = 1.0; segCol[b + 2] = 1.0;
+      segCol[b + 3] = 0.55; segCol[b + 4] = 0.3; segCol[b + 5] = 0.6;
     }
-    pos.needsUpdate = true;
+    streamGeo.attributes.position.needsUpdate = true;
+    streamGeo.attributes.color.needsUpdate = true;
+    // bow-shock glow intensifies through the impact
+    bowMat.uniforms.uT.value = t;
+    bowMat.uniforms.uI.value = Math.sin(cp * Math.PI) * 0.9 * mix;
     // aurora intensifies p .82 -> 1
     const ap = Math.max(0, Math.min(1, (p - 0.8) / 0.2));
     auroras.forEach((a: any) => { a.material.uniforms.uT.value = t; a.material.uniforms.uA.value = ap * mix; });

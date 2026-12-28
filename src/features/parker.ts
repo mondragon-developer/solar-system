@@ -12,6 +12,7 @@
  */
 // @ts-nocheck
 import * as THREE from 'three';
+import { createSun } from '../materials/sun';
 
 const isES = () => {
   try {
@@ -105,6 +106,10 @@ export function openSequence(): void {
       <p class="pk-rt">${T.result()}</p>
       <p class="pk-cap">${T.caption()}</p>
     </div>
+    <figure class="pk-real">
+      <img src="/assets/textures/parker_real.jpg" alt="Parker Solar Probe" loading="eager">
+      <figcaption>${isES() ? 'La sonda real · NASA/JHUAPL' : 'The real spacecraft · NASA/JHUAPL'}</figcaption>
+    </figure>
     <div class="pk-titlecard"><h2>${T.title()}</h2><p>${T.subtitle()}</p></div>
     <button class="pk-skip" type="button">${T.skip()} ✕</button>
   `;
@@ -132,6 +137,7 @@ export function openSequence(): void {
 
   requestAnimationFrame(() => root.classList.add('visible'));
   setTimeout(() => root.querySelector('.pk-titlecard')!.classList.add('fade'), 2500);
+  setTimeout(() => root.classList.add('show-real'), 3000);
 
   const phases = T.phases();
   const DURATION = 8.6;
@@ -192,36 +198,14 @@ function buildScene() {
 
   scene.add(new THREE.AmbientLight(0x5a2e10, 0.6));
 
-  // ---- The Sun (glowing, churning sphere + corona glow) ----
-  const sunGeo = new THREE.SphereGeometry(20, 64, 48);
-  const sunMat = new THREE.ShaderMaterial({
-    uniforms: { uTime: { value: 0 } },
-    vertexShader: 'varying vec3 vP;void main(){vP=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-    fragmentShader: `
-      varying vec3 vP;uniform float uTime;
-      float h(vec3 p){return fract(sin(dot(p,vec3(12.9,78.2,37.7)))*43758.5);}
-      float n(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
-        float a=mix(mix(mix(h(i),h(i+vec3(1,0,0)),f.x),mix(h(i+vec3(0,1,0)),h(i+vec3(1,1,0)),f.x),f.y),
-          mix(mix(h(i+vec3(0,0,1)),h(i+vec3(1,0,1)),f.x),mix(h(i+vec3(0,1,1)),h(i+vec3(1,1,1)),f.x),f.y),f.z);return a;}
-      void main(){vec3 p=normalize(vP);float g=n(p*8.+uTime*0.3)*0.6+n(p*20.+uTime*0.5)*0.4;
-        vec3 c=mix(vec3(0.6,0.12,0.02),vec3(1.0,0.75,0.25),g);c=mix(c,vec3(1.0,0.95,0.7),pow(g,3.0));
-        gl_FragColor=vec4(c,1.0);}`,
-  });
-  const sun = new THREE.Mesh(sunGeo, sunMat);
+  // ---- The Sun — the SAME real photosphere + corona as the main scene ----
+  // (real SDO-derived sun.jpg texture, convective shimmer, limb darkening and
+  // animated coronal prominences) so Parker's dive matches the main view.
+  const sun = createSun(20);
   sun.position.set(0, 0, -48);
   scene.add(sun);
-  // corona glow shell
-  const corona = new THREE.Mesh(
-    new THREE.SphereGeometry(20 * 1.5, 48, 32),
-    new THREE.ShaderMaterial({
-      transparent: true, blending: THREE.AdditiveBlending, side: THREE.BackSide, depthWrite: false,
-      uniforms: { c: { value: new THREE.Color(0xff9a44) } },
-      vertexShader: 'varying vec3 vN;void main(){vN=normalize(normalMatrix*normal);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-      fragmentShader: 'varying vec3 vN;uniform vec3 c;void main(){float i=pow(1.-abs(vN.z),2.2);gl_FragColor=vec4(c,i*0.8);}',
-    })
-  );
-  corona.position.copy(sun.position);
-  scene.add(corona);
+  // tame the giant system-scale glow sprite for this close-up framing
+  sun.children.forEach((ch: any) => { if (ch.isSprite) ch.scale.multiplyScalar(0.42); });
 
   // ---- Corona streamers (particles rushing past as we dive) ----
   const STR = 1800;
@@ -236,33 +220,40 @@ function buildScene() {
   const streamers = new THREE.Points(strGeo, new THREE.PointsMaterial({ color: 0xffc070, size: 0.3, map: dot(), transparent: true, opacity: 0.6, depthWrite: false, blending: THREE.AdditiveBlending }));
   scene.add(streamers);
 
-  // ---- Parker probe (heat shield disc + small bus behind) ----
+  // a bright light from the Sun so the probe's shield is lit (not a black blob)
+  const sunLight = new THREE.PointLight(0xfff2e2, 3.2, 0, 0);
+  sunLight.position.set(0, 0, -48);
+  scene.add(sunLight);
+
+  // ---- Parker probe: octagonal TPS heat shield (sun-facing, white) + dark bus,
+  //      angled solar panels tucked behind the shield, and a boom. +Z faces Sun. ----
   const probe = new THREE.Group();
-  const shield = new THREE.Mesh(new THREE.CylinderGeometry(1.5, 1.5, 0.1, 40), new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0x000000, roughness: 0.6, metalness: 0.1 }));
-  shield.rotation.x = Math.PI / 2;
-  shield.position.z = 0.3;
-  probe.add(shield);
-  const bus = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.7, 0.8), new THREE.MeshStandardMaterial({ color: 0xb8b0a0, metalness: 0.5, roughness: 0.5, emissive: 0x201c12 }));
-  probe.add(bus);
+  const shieldMat = new THREE.MeshStandardMaterial({ color: 0xf2efe8, roughness: 0.85, metalness: 0.05, emissive: 0x000000 });
+  const shield = new THREE.Mesh(new THREE.CylinderGeometry(1.55, 1.55, 0.12, 8), shieldMat);
+  shield.rotation.x = Math.PI / 2; shield.position.z = 0.75; probe.add(shield);
+  // shield rim (slightly darker edge)
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(1.55, 0.06, 8, 8), new THREE.MeshStandardMaterial({ color: 0xcfc7b8, roughness: 0.9 }));
+  rim.position.z = 0.69; probe.add(rim);
+  // bus — hexagonal body in the shield's shadow
+  const bus = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.55, 1.0, 6), new THREE.MeshStandardMaterial({ color: 0x3a362e, metalness: 0.4, roughness: 0.7 }));
+  bus.rotation.x = Math.PI / 2; bus.position.z = 0.05; probe.add(bus);
+  // solar panels, angled back toward the shield's shadow
   for (const sx of [-1, 1]) {
-    const panel = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.5, 0.04), new THREE.MeshStandardMaterial({ color: 0x24406e, emissive: 0x0a1428 }));
-    panel.position.set(sx * 0.9, 0, -0.3);
-    probe.add(panel);
+    const panel = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.42, 0.03), new THREE.MeshStandardMaterial({ color: 0x1f3a66, metalness: 0.3, roughness: 0.5, emissive: 0x0a1526, emissiveIntensity: 0.6 }));
+    panel.position.set(sx * 1.05, 0, -0.35); panel.rotation.y = sx * 0.5; probe.add(panel);
   }
-  probe.position.set(2.5, -0.5, 8);
-  probe.scale.setScalar(0.8);
+  // high-gain antenna boom
+  const boom = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 1.1, 6), new THREE.MeshStandardMaterial({ color: 0x9a948a, roughness: 0.6 }));
+  boom.position.set(0, -0.5, -0.4); probe.add(boom);
+  probe.position.set(6, -3.5, 9);
+  probe.scale.setScalar(0.5);
   scene.add(probe);
 
-  const shieldMat = shield.material as THREE.MeshStandardMaterial;
-
   const update = (eased: number, t: number) => {
-    (sunMat.uniforms.uTime as any).value = t;
-    sun.rotation.y = t * 0.05;
+    sun.rotation.y = t * 0.05; // photosphere self-animates via onBeforeRender
     // the Sun looms larger as we dive toward it (but never engulfs the camera)
     const sz = 1 + eased * 1.0;
     sun.scale.setScalar(sz);
-    corona.scale.setScalar(sz);
-    (corona.material as any).uniforms.c.value.setHSL(0.08, 1, 0.5 + eased * 0.1);
 
     // streamers rush toward the camera (we are diving in)
     const pos = strGeo.attributes.position.array as Float32Array;
@@ -274,12 +265,13 @@ function buildScene() {
     strGeo.attributes.position.needsUpdate = true;
     (streamers.material as any).opacity = 0.4 + eased * 0.4;
 
-    // probe dives across the foreground toward the Sun, heat shield glowing hotter
-    probe.position.set(4 - eased * 3, -1 + eased * 0.8, 10 - eased * 5);
+    // a tiny spacecraft against the vast Sun: it dives in from the lower side in
+    // a 3/4 view (shield angled toward the Sun), shield edges glowing near perihelion
+    probe.position.set(6 - eased * 4.5, -3.5 + eased * 2.2, 9 - eased * 6);
     probe.lookAt(sun.position);
-    const glow = Math.max(0, eased - 0.3) / 0.7;
-    shieldMat.emissive.setHSL(0.06, 1, glow * 0.55);
-    shieldMat.color.setHSL(0.09, glow, 1 - glow * 0.25);
+    probe.rotateY(0.55); probe.rotateX(-0.2); // 3/4 angle so panels + shield both read
+    const glow = Math.max(0, eased - 0.4) / 0.6;
+    shieldMat.emissive.setHSL(0.06, 1, glow * 0.22);
 
     // camera pushes toward the Sun but stays outside the photosphere
     camera.position.set(Math.sin(t * 0.2) * 1.5, 1.2 - eased * 0.4, 20 - eased * 7);
@@ -363,7 +355,15 @@ function injectStyles(): void {
     font:600 12px/1 'IBM Plex Mono',ui-monospace,monospace;letter-spacing:.14em;color:#ffd79a;cursor:pointer;
     background:rgba(30,16,4,.7);border:1px solid rgba(255,180,90,.35);backdrop-filter:blur(6px);}
   #parker-overlay .pk-skip:hover{color:#fff;border-color:rgba(255,205,140,.75);}
-  @media (max-width:640px){#parker-overlay .pk-titlecard h2{font-size:26px}#parker-overlay .pk-gauge b{font-size:18px}#parker-overlay .pk-gauges{gap:18px}}
+  #parker-overlay .pk-real{position:absolute;top:70px;right:24px;z-index:3;margin:0;width:150px;
+    opacity:0;transform:translateY(-6px);transition:opacity .9s ease,transform .9s ease;pointer-events:none;
+    border:1px solid rgba(255,190,110,.4);border-radius:10px;overflow:hidden;background:rgba(14,7,2,.6);
+    box-shadow:0 8px 28px rgba(0,0,0,.55);backdrop-filter:blur(4px);}
+  #parker-overlay.show-real .pk-real{opacity:1;transform:translateY(0);}
+  #parker-overlay .pk-real img{display:block;width:100%;height:auto;}
+  #parker-overlay .pk-real figcaption{padding:6px 9px;font:600 9px/1.3 'IBM Plex Mono',ui-monospace,monospace;
+    letter-spacing:.1em;color:#ffdca6;text-align:center;}
+  @media (max-width:640px){#parker-overlay .pk-titlecard h2{font-size:26px}#parker-overlay .pk-gauge b{font-size:18px}#parker-overlay .pk-gauges{gap:18px}#parker-overlay .pk-real{width:104px;top:58px;right:14px;}}
   `;
   document.head.appendChild(s);
 }
