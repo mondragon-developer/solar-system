@@ -117,6 +117,10 @@ export function openVeneraSequence(): void {
   root.innerHTML = `
     <canvas class="vo-canvas"></canvas>
     <div class="vo-vignette"></div>
+    <figure class="vo-real">
+      <img src="/assets/textures/venera_real.jpg" alt="Venera lander" loading="eager">
+      <figcaption>${isES() ? 'La sonda real · Venera, URSS' : 'The real lander · Venera, USSR'}</figcaption>
+    </figure>
     <div class="vo-hud">
       <div class="vo-phase"></div>
       <div class="vo-gauges">
@@ -160,6 +164,7 @@ export function openVeneraSequence(): void {
 
   requestAnimationFrame(() => root.classList.add('visible'));
   setTimeout(() => root.querySelector('.vo-titlecard')!.classList.add('fade'), 2600);
+  setTimeout(() => root.classList.add('show-real'), 3100);
 
   const phases = T.phases();
   const DURATION = 8.4; // seconds of descent
@@ -264,28 +269,64 @@ function buildDescentScene() {
     color: 0x8f887c, metalness: 0.45, roughness: 0.62, emissive: 0x332614, emissiveIntensity: 1,
   });
 
-  const vessel = new THREE.Mesh(new THREE.SphereGeometry(1, 40, 28), metal);
+  const metalRib = new THREE.MeshStandardMaterial({
+    color: 0x6f685c, metalness: 0.5, roughness: 0.68, emissive: 0x241a0e, emissiveIntensity: 1,
+  });
+
+  // Modelled on the real Venera 9–14 descent craft (museum lander): a bulbous
+  // titanium pressure vessel sitting in a wide ring landing gear, a broad
+  // aerobrake "brim" disc around the middle, and a ribbed antenna drum + dome
+  // on top.
+  // Bulbous pressure vessel (slightly flattened sphere)
+  const vessel = new THREE.Mesh(new THREE.SphereGeometry(0.9, 44, 30), metal);
+  vessel.scale.set(1, 0.92, 1);
+  vessel.position.y = -0.15;
   probe.add(vessel);
-  // Top aerobrake / disc antenna
-  const disc = new THREE.Mesh(new THREE.CylinderGeometry(1.5, 1.1, 0.18, 40), metalDark);
-  disc.position.y = 1.05;
-  probe.add(disc);
-  const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.6, 12), metalDark);
-  mast.position.y = 0.75;
-  probe.add(mast);
-  // Bottom landing torus
-  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.95, 0.16, 14, 36), metalDark);
+  // shoulders / neck up to the brim
+  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.78, 0.5, 32), metal);
+  neck.position.y = 0.5;
+  probe.add(neck);
+  // wide aerobrake brim disc (the sombrero ring)
+  const brim = new THREE.Mesh(new THREE.CylinderGeometry(2.0, 1.9, 0.08, 48), metalDark);
+  brim.position.y = 0.62;
+  probe.add(brim);
+  const brimLip = new THREE.Mesh(new THREE.TorusGeometry(1.98, 0.05, 10, 48), metalDark);
+  brimLip.rotation.x = Math.PI / 2;
+  brimLip.position.y = 0.62;
+  probe.add(brimLip);
+  // ribbed antenna / transmitter drum on top
+  const drum = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.62, 0.95, 36), metalRib);
+  drum.position.y = 1.2;
+  probe.add(drum);
+  for (let r = 0; r < 6; r++) {
+    const rib = new THREE.Mesh(new THREE.TorusGeometry(0.63, 0.035, 8, 36), metalDark);
+    rib.rotation.x = Math.PI / 2;
+    rib.position.y = 0.82 + r * 0.155;
+    probe.add(rib);
+  }
+  // dome cap + small antenna sphere on top
+  const dome = new THREE.Mesh(new THREE.SphereGeometry(0.5, 28, 18, 0, Math.PI * 2, 0, Math.PI / 2), metal);
+  dome.position.y = 1.67;
+  probe.add(dome);
+  const tip = new THREE.Mesh(new THREE.SphereGeometry(0.12, 16, 12), metalDark);
+  tip.position.y = 1.95;
+  probe.add(tip);
+  // wide landing ring (the craft rests on this) + base platform
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(1.5, 0.13, 16, 48), metalDark);
   ring.rotation.x = Math.PI / 2;
-  ring.position.y = -0.92;
+  ring.position.y = -1.08;
   probe.add(ring);
-  // A few landing legs
-  for (let k = 0; k < 4; k++) {
-    const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.7, 8), metalDark);
-    const a = (k / 4) * Math.PI * 2;
-    leg.position.set(Math.cos(a) * 0.7, -0.75, Math.sin(a) * 0.7);
-    leg.rotation.z = Math.cos(a) * 0.25;
-    leg.rotation.x = -Math.sin(a) * 0.25;
-    probe.add(leg);
+  const plate = new THREE.Mesh(new THREE.CylinderGeometry(1.5, 1.5, 0.05, 48), metalRib);
+  plate.position.y = -1.12;
+  probe.add(plate);
+  // struts from the vessel out to the landing ring
+  for (let k = 0; k < 6; k++) {
+    const a = (k / 6) * Math.PI * 2;
+    const strut = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 1.3, 8), metalDark);
+    strut.position.set(Math.cos(a) * 0.9, -0.75, Math.sin(a) * 0.9);
+    strut.rotation.z = Math.cos(a) * 0.5;
+    strut.rotation.x = -Math.sin(a) * 0.5;
+    probe.add(strut);
   }
   probe.position.y = 0.4;
   scene.add(probe);
@@ -482,8 +523,18 @@ function injectStyles(): void {
     font:600 12px/1 'IBM Plex Mono',ui-monospace,monospace;letter-spacing:.14em;color:#ffe3b0;cursor:pointer;
     background:rgba(20,12,6,.7);border:1px solid rgba(255,190,110,.35);backdrop-filter:blur(6px);}
   #venera-overlay .vo-skip:hover{color:#fff;border-color:rgba(255,210,150,.75);}
+  #venera-overlay .vo-real{position:absolute;top:70px;right:24px;z-index:3;margin:0;width:158px;
+    opacity:0;transform:translateY(-6px);transition:opacity .9s ease,transform .9s ease;pointer-events:none;
+    border:1px solid rgba(255,190,110,.4);border-radius:10px;overflow:hidden;background:rgba(18,10,4,.6);
+    box-shadow:0 8px 28px rgba(0,0,0,.55);backdrop-filter:blur(4px);}
+  #venera-overlay.show-real .vo-real{opacity:1;transform:translateY(0);}
+  #venera-overlay.show-photo .vo-real{opacity:0;}
+  #venera-overlay .vo-real img{display:block;width:100%;height:auto;}
+  #venera-overlay .vo-real figcaption{padding:6px 9px;font:600 9px/1.3 'IBM Plex Mono',ui-monospace,monospace;
+    letter-spacing:.1em;color:#ffdca6;text-align:center;}
   @media (max-width:640px){#venera-overlay .vo-titlecard h2{font-size:30px}
-    #venera-overlay .vo-gauge b{font-size:20px}#venera-overlay .vo-gauges{gap:20px}}
+    #venera-overlay .vo-gauge b{font-size:20px}#venera-overlay .vo-gauges{gap:20px}
+    #venera-overlay .vo-real{width:108px;top:58px;right:14px;}}
   `;
   document.head.appendChild(s);
 }
